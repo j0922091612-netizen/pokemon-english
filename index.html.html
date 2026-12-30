@@ -1,0 +1,2594 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>寶可夢英文 V3 - 打字背單字</title>
+  <style>
+    /* =====================================================================
+       視覺風格與設計變數（深色簡潔、無漸層、無 emoji）
+       ===================================================================== */
+    :root {
+      --bg-main: #0E1116;
+      --bg-card: #161B22;
+      --bg-card-hover: #1E2530;
+      --bg-panel: #12161D;
+      --border-color: #2A313C;
+      --border-active: #C6F24E;
+      --text-main: #E6EDF3;
+      --text-muted: #8B949E;
+      --accent: #C6F24E;
+      --accent-dark: #98BD2E;
+      --danger: #F85149;
+      --warning: #D29922;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --font-zh: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Heiti TC", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: var(--font-zh);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    /* 粒子動畫畫布 */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    /* 共用容器 */
+    .app-container {
+      width: 100%;
+      max-width: 960px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      gap: 20px;
+      width: 100%;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    /* 標題與文字 */
+    .title-main {
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: 0.05em;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    /* 卡片與區塊 */
+    .panel {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .section-label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      letter-spacing: 0.05em;
+    }
+
+    /* 按鈕群組 */
+    .option-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+    }
+
+    .starter-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .starter-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .title-main {
+        font-size: 1.75rem;
+      }
+    }
+
+    .btn-option {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      color: var(--text-main);
+      padding: 12px 14px;
+      cursor: pointer;
+      text-align: center;
+      font-family: var(--font-zh);
+      font-size: 0.95rem;
+      transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-option:hover {
+      background-color: var(--bg-card-hover);
+      border-color: #484F58;
+    }
+
+    .btn-option.selected {
+      border-color: var(--accent);
+      background-color: rgba(198, 242, 78, 0.08);
+      color: var(--accent);
+    }
+
+    .btn-option .opt-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .starter-card svg {
+      width: 56px;
+      height: 56px;
+    }
+
+    /* 主行動按鈕 */
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 8px;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: #0E1116;
+      border: none;
+      border-radius: 10px;
+      padding: 14px 28px;
+      font-size: 1rem;
+      font-weight: 800;
+      font-family: var(--font-zh);
+      cursor: pointer;
+      transition: background-color 0.15s, transform 0.1s;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-dark);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 14px 24px;
+      font-size: 1rem;
+      font-weight: 700;
+      font-family: var(--font-zh);
+      cursor: pointer;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      background-color: var(--bg-card-hover);
+    }
+
+    /* 遊戲上方固定資訊列 */
+    .hud-bar {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 12px 16px;
+    }
+
+    @media (max-width: 720px) {
+      .hud-bar {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .hud-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .hud-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .hud-value {
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .hud-value.accent {
+      color: var(--accent);
+    }
+
+    .hud-value.danger {
+      color: var(--danger);
+    }
+
+    /* 單字卡片區 */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 14px;
+      min-height: 220px;
+      align-content: start;
+    }
+
+    .word-card {
+      background-color: var(--bg-card);
+      border: 2px solid var(--border-color);
+      border-radius: 12px;
+      padding: 20px 14px;
+      min-height: 128px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      position: relative;
+      transition: border-color 0.15s, background-color 0.15s, opacity 0.25s, transform 0.25s;
+    }
+
+    .word-card.locked {
+      border-color: var(--accent);
+      background-color: rgba(198, 242, 78, 0.06);
+    }
+
+    .word-card.error-flash {
+      border-color: var(--danger);
+      background-color: rgba(248, 81, 73, 0.15);
+      animation: shake 0.25s ease;
+    }
+
+    .word-card.completed {
+      opacity: 0;
+      transform: scale(0.85);
+      pointer-events: none;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+
+    .card-badge {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      padding: 1px 6px;
+    }
+
+    .card-badge.hint {
+      color: var(--warning);
+      border-color: var(--warning);
+    }
+
+    .card-badge.recall {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .card-zh {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .speak-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-speak {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-size: 0.72rem;
+      font-family: var(--font-zh);
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .btn-speak:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .evo-compare {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .evo-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .evo-unit svg {
+      width: 72px;
+      height: 72px;
+    }
+
+    .evo-arrow {
+      font-family: var(--font-mono);
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .stat-chips {
+      display: flex;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .stat-chip {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-main);
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 2px 8px;
+    }
+
+    .card-en {
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      min-height: 1.5rem;
+      word-break: break-all;
+    }
+
+    .letter-done {
+      color: var(--accent);
+    }
+
+    .letter-todo {
+      color: var(--text-muted);
+    }
+
+    .letter-hint {
+      color: var(--warning);
+    }
+
+    /* 目前輸入顯示區 */
+    .input-area {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .input-area.error-flash {
+      border-color: var(--danger);
+      background-color: rgba(248, 81, 73, 0.1);
+    }
+
+    .typing-display {
+      font-family: var(--font-mono);
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.12em;
+      min-height: 2.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .typing-cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1.4rem;
+      background-color: var(--accent);
+      margin-left: 4px;
+      animation: blink 1s step-end infinite;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+
+    .input-hint-row {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      justify-content: center;
+    }
+
+    .key-cap {
+      font-family: var(--font-mono);
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+    }
+
+    /* 隱藏的手機輸入框 */
+    #mobile-input {
+      position: fixed;
+      top: -100px;
+      left: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* =====================================================================
+       平板／手機模式專屬樣式（緊湊卡片 + 內建防誤觸虛擬鍵盤）
+       ===================================================================== */
+    .tablet-keyboard {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 10px 8px;
+      touch-action: manipulation;
+    }
+
+    body.mode-tablet .tablet-keyboard {
+      display: flex;
+    }
+
+    body.mode-tablet #screen-game {
+      gap: 10px;
+    }
+
+    body.mode-tablet .app-container {
+      padding: 10px;
+      gap: 12px;
+    }
+
+    body.mode-tablet .hud-bar {
+      padding: 8px 10px;
+      gap: 6px;
+      grid-template-columns: repeat(6, 1fr);
+    }
+
+    @media (max-width: 520px) {
+      body.mode-tablet .hud-bar {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    body.mode-tablet .hud-value {
+      font-size: 1rem;
+    }
+
+    body.mode-tablet .cards-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      min-height: auto;
+    }
+
+    body.mode-tablet .word-card {
+      padding: 10px 8px;
+      min-height: 82px;
+      gap: 4px;
+    }
+
+    body.mode-tablet .card-zh {
+      font-size: 1rem;
+    }
+
+    body.mode-tablet .card-en {
+      font-size: 0.95rem;
+    }
+
+    body.mode-tablet .btn-speak {
+      padding: 2px 6px;
+      font-size: 0.65rem;
+    }
+
+    body.mode-tablet .input-area {
+      padding: 8px 12px;
+      gap: 6px;
+    }
+
+    body.mode-tablet .typing-display {
+      font-size: 1.25rem;
+      min-height: 1.6rem;
+    }
+
+    body.mode-tablet #btn-mobile-kb {
+      display: none;
+    }
+
+    .kb-row {
+      display: flex;
+      justify-content: center;
+      gap: 5px;
+      width: 100%;
+    }
+
+    .kb-key {
+      flex: 1;
+      max-width: 64px;
+      min-height: 46px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+      transition: background-color 0.08s, border-color 0.08s;
+    }
+
+    .kb-key:active {
+      background-color: var(--accent);
+      color: #0E1116;
+      border-color: var(--accent);
+    }
+
+    .kb-key.kb-action {
+      flex: 1.5;
+      max-width: 120px;
+      font-family: var(--font-zh);
+      font-size: 0.85rem;
+      color: var(--warning);
+      border-color: var(--warning);
+    }
+
+    .kb-key.kb-action.esc {
+      color: var(--text-muted);
+      border-color: var(--border-color);
+    }
+
+    /* 角色資訊條 */
+    .pokemon-box {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 14px 18px;
+    }
+
+    .pokemon-box svg {
+      width: 64px;
+      height: 64px;
+      flex-shrink: 0;
+    }
+
+    .pokemon-info {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pokemon-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pokemon-name {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .pokemon-lv {
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .exp-bar-bg {
+      width: 100%;
+      height: 10px;
+      background-color: var(--bg-main);
+      border-radius: 5px;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+    }
+
+    .exp-bar-fill {
+      height: 100%;
+      background-color: var(--accent);
+      width: 0%;
+      transition: width 0.5s ease;
+    }
+
+    .exp-text {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* 結算數據 */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .stat-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--accent);
+      margin-top: 4px;
+    }
+
+    .review-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .review-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+
+    .review-en {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .review-zh {
+      color: var(--text-main);
+    }
+
+    .notice-banner {
+      background-color: rgba(198, 242, 78, 0.1);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    /* 魔王關卡與商店 */
+    .boss-grid, .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .boss-card, .shop-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      text-align: center;
+    }
+
+    .boss-card.defeated {
+      opacity: 0.55;
+      filter: grayscale(1);
+    }
+
+    .boss-card svg, .battle-unit svg {
+      width: 72px;
+      height: 72px;
+    }
+
+    .battle-arena {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 16px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    @media (max-width: 600px) {
+      .battle-arena {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .battle-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .battle-unit.dead svg {
+      filter: grayscale(1);
+      opacity: 0.45;
+    }
+
+    .battle-log {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 14px;
+      max-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .battle-log-line {
+      color: var(--text-main);
+    }
+
+    .battle-log-line.round {
+      color: var(--accent);
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .battle-log-line.dmg {
+      color: var(--danger);
+    }
+
+    .battle-log-line.skill-hit {
+      color: var(--danger);
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .boss-badge-icon {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .boss-badge-icon svg {
+      width: 20px;
+      height: 20px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fx-canvas"></canvas>
+  <input id="mobile-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+
+  <main class="app-container">
+    <!-- ==================== 選單畫面 ==================== -->
+    <section id="screen-menu" class="screen active">
+      <div class="panel" style="text-align:center;">
+        <h1 class="title-main">寶可夢英文 V3</h1>
+        <p class="subtitle" style="margin-top:8px;">
+          結合鍵盤打字與英文單字記憶。每關 5 個單字，輸入首字母自動鎖定卡片，<br />
+          打錯每 3 次扣 1 條命。按 <span class="key-cap">Tab</span> 可提示答案但得分打折。通關後累積經驗升級與進化。
+        </p>
+      </div>
+
+      <!-- 角色選擇 -->
+      <div class="panel">
+        <div class="section-label">選擇你的夥伴（LV.1 開始，自動存檔）</div>
+        <div id="starter-grid" class="starter-grid"></div>
+      </div>
+
+      <!-- 裝置、模式與難度 -->
+      <div class="panel" style="display:flex; flex-direction:column; gap:18px;">
+        <div>
+          <div class="section-label">操作裝置</div>
+          <div id="device-grid" class="option-grid"></div>
+        </div>
+        <div>
+          <div class="section-label">遊戲模式</div>
+          <div id="mode-grid" class="option-grid"></div>
+        </div>
+        <div>
+          <div class="section-label">單字難度</div>
+          <div id="diff-grid" class="option-grid"></div>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button id="btn-start" class="btn-primary">開始新關卡</button>
+        <button id="btn-continue" class="btn-secondary" style="display:none;">繼續上次夥伴</button>
+      </div>
+    </section>
+
+    <!-- ==================== 遊戲畫面 ==================== -->
+    <section id="screen-game" class="screen">
+      <!-- 固定上方資訊列 -->
+      <header class="hud-bar">
+        <div class="hud-item">
+          <span class="hud-label">分數</span>
+          <span id="hud-score" class="hud-value accent">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">連擊</span>
+          <span id="hud-combo" class="hud-value">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">生命</span>
+          <span id="hud-lives" class="hud-value danger">3</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">剩餘單字</span>
+          <span id="hud-remain" class="hud-value">5</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">WPM</span>
+          <span id="hud-wpm" class="hud-value">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">正確率</span>
+          <span id="hud-acc" class="hud-value">100%</span>
+        </div>
+      </header>
+
+      <!-- 單字卡區域 -->
+      <div id="cards-grid" class="cards-grid"></div>
+
+      <!-- 目前輸入區 -->
+      <div id="input-area" class="input-area" title="點擊此處可叫出手機鍵盤">
+        <div class="typing-display">
+          <span id="typing-text"></span><span class="typing-cursor"></span>
+        </div>
+        <div class="input-hint-row">
+          <span>錯誤累計：<span id="hud-mistakes" class="mono" style="color:var(--danger);">0/3</span></span>
+          <span><span class="key-cap">Tab</span> 顯示提示</span>
+          <span><span class="key-cap">Esc</span> 取消鎖定</span>
+          <button id="btn-mobile-kb" class="btn-secondary" style="padding:4px 10px; font-size:0.78rem;">叫出鍵盤</button>
+          <button id="btn-abort" class="btn-secondary" style="padding:4px 10px; font-size:0.78rem;">回選單</button>
+        </div>
+      </div>
+
+      <!-- 平板／手機模式專屬內建虛擬鍵盤 -->
+      <div id="tablet-keyboard" class="tablet-keyboard" aria-label="虛擬鍵盤"></div>
+    </section>
+
+    <!-- ==================== 結算畫面 ==================== -->
+    <section id="screen-result" class="screen">
+      <div class="panel" style="text-align:center;">
+        <h2 id="result-title" class="title-main" style="font-size:1.8rem;">關卡完成</h2>
+        <p id="result-sub" class="subtitle" style="margin-top:4px;">挑戰結束，以下是本次成績</p>
+      </div>
+
+      <div id="evo-banner" class="notice-banner" style="display:none;"></div>
+
+      <!-- 進化對比展示（僅在進化時出現） -->
+      <div id="evo-compare" class="evo-compare" style="display:none;"></div>
+
+      <!-- 角色資訊 -->
+      <div id="result-pokemon-box" class="pokemon-box"></div>
+
+      <!-- 數據統計 -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="hud-label">總分</div>
+          <div id="res-score" class="stat-val">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="hud-label">WPM</div>
+          <div id="res-wpm" class="stat-val">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="hud-label">正確率</div>
+          <div id="res-acc" class="stat-val">100%</div>
+        </div>
+        <div class="stat-card">
+          <div class="hud-label">最高連擊</div>
+          <div id="res-combo" class="stat-val">0</div>
+        </div>
+      </div>
+
+      <!-- 漏字或提示字列表 -->
+      <div class="panel">
+        <div class="section-label">需要加強的單字（漏掉或使用提示）</div>
+        <div id="review-list" class="review-list"></div>
+      </div>
+
+      <div class="action-row">
+        <button id="btn-practice-weak" class="btn-primary" style="display:none;">只練這些字</button>
+        <button id="btn-retry" class="btn-secondary">再玩一次</button>
+        <button id="btn-open-boss" class="btn-secondary">魔王關卡</button>
+        <button id="btn-open-shop" class="btn-secondary">商店</button>
+        <button id="btn-back-menu" class="btn-secondary">回選單</button>
+      </div>
+    </section>
+
+    <!-- ==================== 魔王關卡選擇畫面 ==================== -->
+    <section id="screen-boss" class="screen">
+      <div class="panel" style="text-align:center;">
+        <h2 class="title-main" style="font-size:1.8rem;">魔王關卡</h2>
+        <p class="subtitle" style="margin-top:4px;">選擇要挑戰的魔王。擊敗後可獲得大量金幣與徽章；失敗會扣除 20 金幣。</p>
+      </div>
+      <div id="boss-coin-bar" class="notice-banner"></div>
+      <div id="boss-grid" class="boss-grid"></div>
+      <div class="action-row">
+        <button id="btn-boss-back" class="btn-secondary">返回結算</button>
+      </div>
+    </section>
+
+    <!-- ==================== 魔王戰鬥畫面 ==================== -->
+    <section id="screen-battle" class="screen">
+      <div class="panel" style="text-align:center;">
+        <h2 id="battle-title" class="title-main" style="font-size:1.8rem;">魔王挑戰</h2>
+      </div>
+      <div id="battle-arena" class="battle-arena"></div>
+      <div id="battle-log" class="battle-log"></div>
+      <div id="battle-result-banner" class="notice-banner" style="display:none;"></div>
+      <div class="action-row">
+        <button id="btn-battle-back" class="btn-secondary" style="display:none;">返回魔王關卡</button>
+      </div>
+    </section>
+
+    <!-- ==================== 商店畫面 ==================== -->
+    <section id="screen-shop" class="screen">
+      <div class="panel" style="text-align:center;">
+        <h2 class="title-main" style="font-size:1.8rem;">商店</h2>
+        <p class="subtitle" style="margin-top:4px;">使用金幣購買物品與技能（金幣不足時無法點選）</p>
+      </div>
+      <div id="shop-coin-bar" class="notice-banner"></div>
+      <div id="shop-msg-bar" class="notice-banner" style="display:none;"></div>
+      <div class="panel">
+        <div class="section-label">物品與技能</div>
+        <div id="shop-grid" class="shop-grid"></div>
+      </div>
+      <div class="action-row">
+        <button id="btn-shop-back" class="btn-secondary">返回結算</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /* =====================================================================
+       一、核心數值設定區（集中管理，方便調整遊戲平衡）
+       ===================================================================== */
+    const CONFIG = {
+      MAX_LIVES: 3,                 // 玩家總生命數
+      MISTAKES_PER_LIFE: 3,         // 每錯誤幾次扣除 1 條命
+      WORDS_PER_STAGE: 5,           // 每關隨機抽取的單字數量
+      BASE_WORD_SCORE: 100,         // 完成單字的基本分數
+      COMBO_BONUS_SCORE: 20,        // 每 1 點連擊額外增加的單字分數
+      HINT_SCORE_MULTIPLIER: 0.5,   // 使用 Tab 提示後，該單字得分打折比例（0.5 = 5折）
+      EXP_BASE: 40,                 // 過關基礎經驗值
+      EXP_SCORE_DIVISOR: 10,        // 分數轉換經驗值的除數（每 10 分加 1 經驗）
+      EXP_FAIL_RATIO: 0.3,          // 失敗（生命歸零）時獲得的經驗比例
+      SAVE_KEY: "pokemon_en_save",  // localStorage 存檔鍵名
+      BASE_ATK: 1,                  // 等級 1 基礎攻擊力
+      BASE_HP: 10,                  // 等級 1 基礎生命值
+      ATK_PER_LV: 1,                // 進化前每升 1 級增加攻擊力
+      HP_PER_LV: 3,                 // 進化前每升 1 級增加生命值
+      EVO1_LV: 5,                   // 第一次進化等級
+      EVO1_MULTIPLIER: 2,           // 第一次進化後攻擊與生命倍率
+      EVO_ATK_PER_LV: 2,            // 進化後每升 1 級增加攻擊力
+      EVO_HP_PER_LV: 10,            // 進化後每升 1 級增加生命值
+      COIN_MIN_PER_STAGE: 1,        // 過關最少獲得金幣
+      COIN_MAX_PER_STAGE: 3,        // 過關最多獲得金幣
+      BOSS_FAIL_COIN_PENALTY: 20,   // 挑戰魔王失敗扣除金幣數
+      TABLET_DEBOUNCE_MS: 80        // 平板虛擬鍵盤防連點冷卻時間（毫秒）
+    };
+
+    // 魔王清單（之後可直接在這裡擴充新魔王）
+    const BOSS_LIST = [
+      { id: "butterfree", name: "巴大蝴", atk: 5, hp: 30, rewardCoins: 100, color: "#A78BFA" },
+      { id: "primeape", name: "火爆猴", atk: 10, hp: 80, rewardCoins: 150, color: "#F59E0B" },
+      { id: "arbok", name: "阿柏怪", atk: 20, hp: 120, rewardCoins: 200, color: "#9333EA" },
+      { id: "clefairy", name: "皮皮", atk: 25, hp: 200, rewardCoins: 250, color: "#F9A8D4" },
+      { id: "gloom", name: "臭臭花", atk: 30, hp: 400, rewardCoins: 300, color: "#6366F1" },
+      { id: "graveler", name: "隆隆石", atk: 40, hp: 600, rewardCoins: 500, color: "#78716C" },
+      { id: "slowking", name: "呆呆王", atk: 100, hp: 800, rewardCoins: 1000, color: "#F472B6" },
+      { id: "mewtwo", name: "超夢", atk: 500, hp: 2000, rewardCoins: 10000, color: "#C084FC", skill: { name: "精神擊破", chance: 0.10, type: "bonusDmg", value: 200, desc: "10% 機率額外扣除角色 200 點生命" } },
+      { id: "rayquaza", name: "烈空坐", atk: 400, hp: 1500, rewardCoins: 8000, color: "#10B981", skill: { name: "撕裂空氣", chance: 0.20, type: "nullifyPlayerAtk", desc: "20% 機率讓角色本回合攻擊無效" } },
+      { id: "gigagengar", name: "巨大化耿鬼", atk: 100, hp: 1000, rewardCoins: 2000, color: "#7E22CE", skill: { name: "暗影球", chance: 0.05, type: "bonusDmg", value: 100, desc: "5% 機率額外扣除角色 100 點生命" } },
+      { id: "zacian", name: "蒼響", atk: 400, hp: 1000, rewardCoins: 5000, color: "#38BDF8", skill: { name: "不撓之劍", chance: 0.05, type: "doubleAtk", desc: "5% 機率讓魔王攻擊變成兩倍直到戰鬥結束" } },
+      { id: "zamazenta", name: "藏瑪然特", atk: 200, hp: 2500, rewardCoins: 5000, color: "#F43F5E", skill: { name: "不屈之盾", chance: 0.05, type: "heal", value: 1000, desc: "5% 機率讓魔王生命恢復 1000 點" } }
+    ];
+
+    // 商店物品與技能清單（之後可直接在這裡擴充）
+    const SHOP_ITEMS = [
+      { id: "potion", type: "item", name: "恢復藥", desc: "購買後恢復全部生命", cost: 8, apply(save) { save.currentHp = getPokemonStats(save.level, save.bonusHp || 0, save).hp; } },
+      { id: "atk_potion", type: "item", name: "攻擊藥水", desc: "購買後目前的攻擊變成 1.5 倍", cost: 500, apply(save) { save.atkMultiplier = (save.atkMultiplier || 1) * 1.5; } },
+      { id: "hp_potion", type: "item", name: "生命藥水", desc: "購買後目前的生命變成 2 倍", cost: 500, apply(save) {
+        const curStats = getPokemonStats(save.level, save.bonusHp || 0, save);
+        const curHp = typeof save.currentHp === "number" ? save.currentHp : curStats.hp;
+        save.hpMultiplier = (save.hpMultiplier || 1) * 2;
+        save.currentHp = Math.round(curHp * 2);
+      } },
+      // 初始專屬技能（30% / 10 傷害）
+      { id: "thunderbolt", type: "skill", starterId: "pikachu", reqLv: 1, name: "十萬伏特", desc: "限皮卡丘購買。魔王戰攻擊時 30% 機率額外造成 10 傷害", cost: 100, bonusDmg: 10, chance: 0.3 },
+      { id: "ember", type: "skill", starterId: "charmander", reqLv: 1, name: "火花", desc: "限小火龍購買。魔王戰攻擊時 30% 機率額外造成 10 傷害", cost: 100, bonusDmg: 10, chance: 0.3 },
+      { id: "bubble", type: "skill", starterId: "squirtle", reqLv: 1, name: "泡沫", desc: "限傑尼龜購買。魔王戰攻擊時 30% 機率額外造成 10 傷害", cost: 100, bonusDmg: 10, chance: 0.3 },
+      { id: "vine_whip", type: "skill", starterId: "bulbasaur", reqLv: 1, name: "藤鞭", desc: "限妙蛙種子購買。魔王戰攻擊時 30% 機率額外造成 10 傷害", cost: 100, bonusDmg: 10, chance: 0.3 },
+      // 一階進化專屬技能（40% / 20 傷害）
+      { id: "iron_tail", type: "skill", starterId: "pikachu", reqLv: 5, reqStageName: "雷丘", name: "鐵尾", desc: "雷丘專屬技能。40% 機率讓魔王額外扣除 20 生命", cost: 500, bonusDmg: 20, chance: 0.4 },
+      { id: "flamethrower", type: "skill", starterId: "charmander", reqLv: 5, reqStageName: "火恐龍", name: "噴射火焰", desc: "火恐龍專屬技能。40% 機率讓魔王額外扣除 20 生命", cost: 500, bonusDmg: 20, chance: 0.4 },
+      { id: "aqua_jet", type: "skill", starterId: "squirtle", reqLv: 5, reqStageName: "卡咪龜", name: "水流噴射", desc: "卡咪龜專屬技能。40% 機率讓魔王額外扣除 20 生命", cost: 500, bonusDmg: 20, chance: 0.4 },
+      { id: "razor_leaf", type: "skill", starterId: "bulbasaur", reqLv: 5, reqStageName: "妙蛙草", name: "飛葉快刀", desc: "妙蛙草專屬技能。40% 機率讓魔王額外扣除 20 生命", cost: 500, bonusDmg: 20, chance: 0.4 },
+      // 最終進化專屬技能（50% / 30 傷害）
+      { id: "volt_tackle", type: "skill", starterId: "pikachu", reqLv: 10, reqStageName: "巨大化雷丘", name: "雷擊電光一閃", desc: "巨大化雷丘專屬技能。50% 機率讓魔王額外扣除 30 生命", cost: 800, bonusDmg: 30, chance: 0.5 },
+      { id: "blast_burn", type: "skill", starterId: "charmander", reqLv: 10, reqStageName: "噴火龍", name: "爆炸烈焰", desc: "噴火龍專屬技能。50% 機率讓魔王額外扣除 30 生命", cost: 800, bonusDmg: 30, chance: 0.5 },
+      { id: "ice_beam", type: "skill", starterId: "squirtle", reqLv: 10, reqStageName: "水箭龜", name: "冰凍光束", desc: "水箭龜專屬技能。50% 機率讓魔王額外扣除 30 生命", cost: 800, bonusDmg: 30, chance: 0.5 },
+      { id: "petal_blizzard", type: "skill", starterId: "bulbasaur", reqLv: 10, reqStageName: "妙蛙花", name: "落英繽紛", desc: "妙蛙花專屬技能。50% 機率讓魔王額外扣除 30 生命", cost: 800, bonusDmg: 30, chance: 0.5 }
+    ];
+
+    // 簡單：Here We GO 1（Unit 1~4 Words 與 Phonics Words）
+    const WORDS_EASY = [
+      // Unit 1
+      { en: "Abu", zh: "阿布(男子名)" }, { en: "Amber", zh: "安柏(女子名)" }, { en: "Edison", zh: "愛迪生(男子名)" },
+      { en: "Mia", zh: "米亞(女子名)" }, { en: "Rocky", zh: "洛基(男子名)" }, { en: "Teddy", zh: "泰迪(男子名)" },
+      { en: "I", zh: "我" }, { en: "am", zh: "是", showFirst: true }, { en: "is", zh: "是", showFirst: true },
+      { en: "my", zh: "我的" }, { en: "name", zh: "名字" }, { en: "what", zh: "什麼" }, { en: "your", zh: "你的" },
+      { en: "fish", zh: "魚" }, { en: "fan", zh: "電風扇" }, { en: "goat", zh: "山羊" }, { en: "girl", zh: "女孩" },
+      { en: "hand", zh: "手" }, { en: "hat", zh: "帽子" }, { en: "ink", zh: "墨水" }, { en: "insect", zh: "昆蟲" },
+      { en: "jet", zh: "噴射機" }, { en: "jam", zh: "果醬" },
+      // Unit 2
+      { en: "six", zh: "六" }, { en: "seven", zh: "七" }, { en: "eight", zh: "八" }, { en: "nine", zh: "九" },
+      { en: "ten", zh: "十" }, { en: "are", zh: "是", showFirst: true }, { en: "you", zh: "你" }, { en: "year", zh: "年" },
+      { en: "key", zh: "鑰匙" }, { en: "kite", zh: "風箏" }, { en: "lion", zh: "獅子" }, { en: "leg", zh: "腿" },
+      { en: "monkey", zh: "猴子" }, { en: "milk", zh: "牛奶" }, { en: "nose", zh: "鼻子" }, { en: "neck", zh: "脖子" },
+      { en: "ox", zh: "公牛" }, { en: "otter", zh: "水獺" },
+      // Unit 3
+      { en: "book", zh: "書" }, { en: "pen", zh: "原子筆" }, { en: "pencil", zh: "鉛筆" }, { en: "eraser", zh: "橡皮擦" },
+      { en: "ruler", zh: "尺" }, { en: "marker", zh: "彩色筆" }, { en: "this", zh: "這個" }, { en: "that", zh: "那個" },
+      { en: "it", zh: "它" }, { en: "a", zh: "一個" }, { en: "an", zh: "一個" },
+      { en: "pig", zh: "豬" }, { en: "pink", zh: "粉紅色" }, { en: "queen", zh: "皇后" }, { en: "quiz", zh: "小測驗" },
+      { en: "red", zh: "紅色" }, { en: "rabbit", zh: "兔子" }, { en: "snake", zh: "蛇" }, { en: "sun", zh: "太陽" },
+      { en: "turtle", zh: "烏龜" }, { en: "tiger", zh: "老虎" },
+      // Unit 4
+      { en: "blue", zh: "藍色" }, { en: "green", zh: "綠色" }, { en: "yellow", zh: "黃色" },
+      { en: "black", zh: "黑色" }, { en: "white", zh: "白色" }, { en: "color", zh: "顏色" },
+      { en: "up", zh: "向上" }, { en: "umbrella", zh: "雨傘" }, { en: "van", zh: "廂型車" }, { en: "vest", zh: "背心" },
+      { en: "watch", zh: "手錶" }, { en: "window", zh: "窗戶" }, { en: "fox", zh: "狐狸" }, { en: "box", zh: "箱子" },
+      { en: "yoyo", zh: "溜溜球" }, { en: "yogurt", zh: "優格" }, { en: "zoo", zh: "動物園" }, { en: "zebra", zh: "斑馬" }
+    ];
+
+    // 中等：國小 3~4 年級程度
+    const WORDS_MEDIUM = [
+      { en: "animal", zh: "動物" }, { en: "banana", zh: "香蕉" }, { en: "basket", zh: "籃子" },
+      { en: "beach", zh: "海邊" }, { en: "bread", zh: "麵包" }, { en: "bridge", zh: "橋" },
+      { en: "butter", zh: "奶油" }, { en: "camera", zh: "相機" }, { en: "chair", zh: "椅子" },
+      { en: "cheese", zh: "起司" }, { en: "chicken", zh: "雞肉" }, { en: "cloud", zh: "雲" },
+      { en: "coffee", zh: "咖啡" }, { en: "cookie", zh: "餅乾" }, { en: "doctor", zh: "醫生" },
+      { en: "dinner", zh: "晚餐" }, { en: "eraser", zh: "橡皮擦" }, { en: "family", zh: "家庭" },
+      { en: "flower", zh: "花" }, { en: "friend", zh: "朋友" }, { en: "garden", zh: "花園" },
+      { en: "guitar", zh: "吉他" }, { en: "happy", zh: "快樂" }, { en: "house", zh: "房子" },
+      { en: "jacket", zh: "外套" }, { en: "juice", zh: "果汁" }, { en: "kitchen", zh: "廚房" },
+      { en: "lemon", zh: "檸檬" }, { en: "letter", zh: "信" }, { en: "lunch", zh: "午餐" },
+      { en: "market", zh: "市場" }, { en: "monkey", zh: "猴子" }, { en: "morning", zh: "早上" },
+      { en: "mother", zh: "媽媽" }, { en: "music", zh: "音樂" }, { en: "orange", zh: "柳橙" },
+      { en: "pencil", zh: "鉛筆" }, { en: "piano", zh: "鋼琴" }, { en: "rabbit", zh: "兔子" },
+      { en: "river", zh: "河流" }, { en: "school", zh: "學校" }, { en: "sister", zh: "姊妹" },
+      { en: "soccer", zh: "足球" }, { en: "spoon", zh: "湯匙" }, { en: "summer", zh: "夏天" },
+      { en: "table", zh: "桌子" }, { en: "tiger", zh: "老虎" }, { en: "water", zh: "水" },
+      { en: "window", zh: "窗戶" }, { en: "winter", zh: "冬天" }
+    ];
+
+    // 困難：國小 5~6 年級程度
+    const WORDS_HARD = [
+      { en: "airport", zh: "機場" }, { en: "bicycle", zh: "腳踏車" }, { en: "birthday", zh: "生日" },
+      { en: "breakfast", zh: "早餐" }, { en: "calendar", zh: "日曆" }, { en: "captain", zh: "隊長" },
+      { en: "children", zh: "孩子們" }, { en: "classroom", zh: "教室" }, { en: "computer", zh: "電腦" },
+      { en: "country", zh: "國家" }, { en: "dangerous", zh: "危險的" }, { en: "delicious", zh: "美味的" },
+      { en: "dictionary", zh: "字典" }, { en: "different", zh: "不同的" }, { en: "dinosaur", zh: "恐龍" },
+      { en: "elephant", zh: "大象" }, { en: "evening", zh: "傍晚" }, { en: "excited", zh: "興奮的" },
+      { en: "exercise", zh: "運動" }, { en: "favorite", zh: "最喜歡的" }, { en: "festival", zh: "節日" },
+      { en: "football", zh: "美式足球" }, { en: "furniture", zh: "家具" }, { en: "giraffe", zh: "長頸鹿" },
+      { en: "homework", zh: "回家作業" }, { en: "hospital", zh: "醫院" }, { en: "important", zh: "重要的" },
+      { en: "interest", zh: "興趣" }, { en: "kangaroo", zh: "袋鼠" }, { en: "language", zh: "語言" },
+      { en: "library", zh: "圖書館" }, { en: "medicine", zh: "藥" }, { en: "mountain", zh: "山" },
+      { en: "museum", zh: "博物館" }, { en: "neighbor", zh: "鄰居" }, { en: "notebook", zh: "筆記本" },
+      { en: "picture", zh: "圖片" }, { en: "practice", zh: "練習" }, { en: "question", zh: "問題" },
+      { en: "rainbow", zh: "彩虹" }, { en: "remember", zh: "記得" }, { en: "restaurant", zh: "餐廳" },
+      { en: "sandwich", zh: "三明治" }, { en: "science", zh: "科學" }, { en: "station", zh: "車站" },
+      { en: "subject", zh: "科目" }, { en: "surprise", zh: "驚喜" }, { en: "teacher", zh: "老師" },
+      { en: "umbrella", zh: "雨傘" }, { en: "vacation", zh: "假期" }
+    ];
+
+    const WORD_POOLS = {
+      easy: { label: "簡單", desc: "Here We GO 1", list: WORDS_EASY },
+      medium: { label: "中等", desc: "國小 3~4 年級", list: WORDS_MEDIUM },
+      hard: { label: "困難", desc: "國小 5~6 年級", list: WORDS_HARD }
+    };
+
+    const MODES = {
+      recall: { label: "看中文，打英文", desc: "預設模式，考驗記憶" },
+      copy: { label: "看英文，照著打", desc: "純練打字速度" },
+      mixed: { label: "先照打，再回想", desc: "先提示英文，稍後再測驗" }
+    };
+
+    const DEVICES = {
+      desktop: { label: "電腦模式", desc: "適合實體鍵盤，大卡片排版" },
+      tablet: { label: "平板 / 手機模式", desc: "緊湊一屏顯示，內建防誤觸鍵盤" }
+    };
+
+    /* =====================================================================
+       三、寶可夢角色、進化鏈與離線 SVG 圖示
+       ===================================================================== */
+    const POKEMON_DATA = {
+      pikachu: {
+        color: "#FACC15",
+        stages: [
+          { name: "皮卡丘", lv: 1 },
+          { name: "雷丘", lv: 5 },
+          { name: "巨大化雷丘", lv: 10 }
+        ]
+      },
+      charmander: {
+        color: "#FB923C",
+        stages: [
+          { name: "小火龍", lv: 1 },
+          { name: "火恐龍", lv: 5 },
+          { name: "噴火龍", lv: 10 }
+        ]
+      },
+      squirtle: {
+        color: "#38BDF8",
+        stages: [
+          { name: "傑尼龜", lv: 1 },
+          { name: "卡咪龜", lv: 5 },
+          { name: "水箭龜", lv: 10 }
+        ]
+      },
+      bulbasaur: {
+        color: "#4ADE80",
+        stages: [
+          { name: "妙蛙種子", lv: 1 },
+          { name: "妙蛙草", lv: 5 },
+          { name: "妙蛙花", lv: 10 }
+        ]
+      }
+    };
+
+    function getPokemonStage(id, level) {
+      const data = POKEMON_DATA[id];
+      let current = data.stages[0];
+      for (const s of data.stages) {
+        if (level >= s.lv) current = s;
+      }
+      return { name: current.name, color: data.color };
+    }
+
+    function getExpNeeded(level) {
+      return 100 + (level - 1) * 40;
+    }
+
+    function getPokemonStats(level, bonusHp = 0, saveObj = state.save) {
+      const atkMult = (saveObj && typeof saveObj.atkMultiplier === "number") ? saveObj.atkMultiplier : 1;
+      const hpMult = (saveObj && typeof saveObj.hpMultiplier === "number") ? saveObj.hpMultiplier : 1;
+      let baseAtk, baseHp;
+      if (level < CONFIG.EVO1_LV) {
+        baseAtk = CONFIG.BASE_ATK + (level - 1) * CONFIG.ATK_PER_LV;
+        baseHp = CONFIG.BASE_HP + (level - 1) * CONFIG.HP_PER_LV + bonusHp;
+      } else {
+        const preEvoAtk = CONFIG.BASE_ATK + (CONFIG.EVO1_LV - 1) * CONFIG.ATK_PER_LV;
+        const preEvoHp = CONFIG.BASE_HP + (CONFIG.EVO1_LV - 1) * CONFIG.HP_PER_LV;
+        const postLevels = level - CONFIG.EVO1_LV;
+        baseAtk = preEvoAtk * CONFIG.EVO1_MULTIPLIER + postLevels * CONFIG.EVO_ATK_PER_LV;
+        baseHp = preEvoHp * CONFIG.EVO1_MULTIPLIER + postLevels * CONFIG.EVO_HP_PER_LV + bonusHp;
+      }
+      return {
+        atk: Math.round(baseAtk * atkMult),
+        hp: Math.round(baseHp * hpMult)
+      };
+    }
+
+    function speakChinese(text) {
+      try {
+        if (!("speechSynthesis" in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = "zh-TW";
+        utter.rate = 0.95;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function speakEnglish(text) {
+      try {
+        if (!("speechSynthesis" in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = "en-US";
+        utter.rate = 0.95;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function getPokemonSvg(id, level) {
+      if (id === "pikachu") {
+        const bodyColor = level >= 5 ? "#F59E0B" : "#FACC15";
+        const earTip = level >= 5 ? "#78350F" : "#0E1116";
+        const scale = level >= 10 ? 1.12 : 1.0;
+        return `
+          <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <g transform="translate(40 42) scale(${scale}) translate(-40 -42)">
+              <polygon points="22,34 10,8 30,24" fill="${bodyColor}" />
+              <polygon points="10,8 17,13 13,18" fill="${earTip}" />
+              <polygon points="58,34 70,8 50,24" fill="${bodyColor}" />
+              <polygon points="70,8 63,13 67,18" fill="${earTip}" />
+              <circle cx="40" cy="44" r="22" fill="${bodyColor}" />
+              <circle cx="25" cy="48" r="5" fill="${level >= 5 ? "#FDE047" : "#EF4444"}" />
+              <circle cx="55" cy="48" r="5" fill="${level >= 5 ? "#FDE047" : "#EF4444"}" />
+              <circle cx="31" cy="40" r="3.5" fill="#0E1116" />
+              <circle cx="30" cy="39" r="1.2" fill="#FFFFFF" />
+              <circle cx="49" cy="40" r="3.5" fill="#0E1116" />
+              <circle cx="48" cy="39" r="1.2" fill="#FFFFFF" />
+              <path d="M38,44 L40,46 L42,44" fill="none" stroke="#0E1116" stroke-width="2" stroke-linecap="round" />
+              <path d="M35,50 Q40,54 45,50" fill="none" stroke="#0E1116" stroke-width="2" stroke-linecap="round" />
+              ${level >= 10 ? `<path d="M18,18 L24,24 M62,18 L56,24" stroke="#C6F24E" stroke-width="3" stroke-linecap="round" />` : ""}
+            </g>
+          </svg>
+        `;
+      }
+      if (id === "charmander") {
+        const bodyColor = level >= 5 && level < 10 ? "#EA580C" : "#FB923C";
+        return `
+          <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            ${level >= 10 ? `<polygon points="10,20 26,38 14,54" fill="#0F766E" /><polygon points="70,20 54,38 66,54" fill="#0F766E" />` : ""}
+            ${level >= 5 ? `<polygon points="34,12 40,26 46,12" fill="${bodyColor}" />` : ""}
+            <circle cx="40" cy="44" r="22" fill="${bodyColor}" />
+            <ellipse cx="40" cy="56" rx="14" ry="8" fill="#FEF08A" />
+            <circle cx="31" cy="38" r="3.5" fill="#0E1116" />
+            <circle cx="30" cy="37" r="1.2" fill="#FFFFFF" />
+            <circle cx="49" cy="38" r="3.5" fill="#0E1116" />
+            <circle cx="48" cy="37" r="1.2" fill="#FFFFFF" />
+            <path d="M33,48 Q40,53 47,48" fill="none" stroke="#0E1116" stroke-width="2.2" stroke-linecap="round" />
+            <circle cx="64" cy="24" r="6" fill="#EF4444" />
+            <circle cx="64" cy="25" r="3.5" fill="#FDE047" />
+          </svg>
+        `;
+      }
+      if (id === "squirtle") {
+        const bodyColor = level >= 5 ? "#0284C7" : "#38BDF8";
+        return `
+          <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="40" cy="46" r="25" fill="#78350F" />
+            <circle cx="40" cy="46" r="22" fill="#FDE68A" />
+            ${level >= 10 ? `<rect x="14" y="18" width="10" height="20" rx="3" fill="#94A3B8" /><rect x="56" y="18" width="10" height="20" rx="3" fill="#94A3B8" />` : ""}
+            <circle cx="40" cy="40" r="20" fill="${bodyColor}" />
+            <circle cx="32" cy="37" r="3.5" fill="#0E1116" />
+            <circle cx="31" cy="36" r="1.2" fill="#FFFFFF" />
+            <circle cx="48" cy="37" r="3.5" fill="#0E1116" />
+            <circle cx="47" cy="36" r="1.2" fill="#FFFFFF" />
+            <path d="M34,47 Q40,51 46,47" fill="none" stroke="#0E1116" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+        `;
+      }
+      const bulbColor = level >= 10 ? "#EC4899" : (level >= 5 ? "#F472B6" : "#16A34A");
+      return `
+        <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <ellipse cx="40" cy="24" rx="${level >= 10 ? 22 : 15}" ry="${level >= 10 ? 12 : 14}" fill="${bulbColor}" />
+          <circle cx="40" cy="46" r="22" fill="#4ADE80" />
+          <polygon points="22,36 18,22 32,30" fill="#4ADE80" />
+          <polygon points="58,36 62,22 48,30" fill="#4ADE80" />
+          <circle cx="28" cy="54" r="3.5" fill="#15803D" />
+          <circle cx="52" cy="56" r="4" fill="#15803D" />
+          <circle cx="31" cy="42" r="3.5" fill="#991B1B" />
+          <circle cx="30" cy="41" r="1.2" fill="#FFFFFF" />
+          <circle cx="49" cy="42" r="3.5" fill="#991B1B" />
+          <circle cx="48" cy="41" r="1.2" fill="#FFFFFF" />
+          <path d="M32,51 Q40,55 48,51" fill="none" stroke="#0E1116" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+      `;
+    }
+
+    function getBossSvg(id) {
+      const boss = BOSS_LIST.find(b => b.id === id);
+      const color = boss ? boss.color : "#8B949E";
+      if (id === "butterfree") {
+        return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="22" cy="36" rx="16" ry="18" fill="#E2E8F0" opacity="0.9" /><ellipse cx="58" cy="36" rx="16" ry="18" fill="#E2E8F0" opacity="0.9" /><ellipse cx="22" cy="54" rx="11" ry="12" fill="#CBD5E1" opacity="0.9" /><ellipse cx="58" cy="54" rx="11" ry="12" fill="#CBD5E1" opacity="0.9" /><circle cx="40" cy="40" r="16" fill="${color}" /><circle cx="34" cy="38" r="4" fill="#EF4444" /><circle cx="46" cy="38" r="4" fill="#EF4444" /><path d="M35,25 Q30,12 24,10" fill="none" stroke="${color}" stroke-width="2.5" /><path d="M45,25 Q50,12 56,10" fill="none" stroke="${color}" stroke-width="2.5" /></svg>`;
+      }
+      if (id === "primeape") {
+        return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><polygon points="18,28 24,10 34,24" fill="${color}" /><polygon points="62,28 56,10 46,24" fill="${color}" /><circle cx="40" cy="42" r="22" fill="#FDE68A" /><path d="M24,36 L36,40 M56,36 L44,40" stroke="#0E1116" stroke-width="3" stroke-linecap="round" /><circle cx="31" cy="43" r="3" fill="#0E1116" /><circle cx="49" cy="43" r="3" fill="#0E1116" /><ellipse cx="40" cy="52" rx="7" ry="4" fill="${color}" /><path d="M16,42 L6,42 M64,42 L74,42" stroke="#78350F" stroke-width="5" stroke-linecap="round" /></svg>`;
+      }
+      if (id === "arbok") {
+        return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="40" cy="44" rx="28" ry="20" fill="${color}" /><ellipse cx="40" cy="40" rx="14" ry="18" fill="#A855F7" /><circle cx="24" cy="42" r="4" fill="#FACC15" /><circle cx="56" cy="42" r="4" fill="#FACC15" /><circle cx="34" cy="34" r="3" fill="#FEF08A" /><circle cx="46" cy="34" r="3" fill="#FEF08A" /><path d="M34,46 L40,52 L46,46" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round" /></svg>`;
+      }
+      if (id === "clefairy") {
+        return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><polygon points="20,30 14,10 34,24" fill="${color}" /><polygon points="60,30 66,10 46,24" fill="${color}" /><circle cx="40" cy="44" r="22" fill="${color}" /><circle cx="40" cy="24" r="6" fill="${color}" /><circle cx="26" cy="48" r="4.5" fill="#F43F5E" opacity="0.6" /><circle cx="54" cy="48" r="4.5" fill="#F43F5E" opacity="0.6" /><circle cx="32" cy="40" r="3" fill="#0E1116" /><circle cx="48" cy="40" r="3" fill="#0E1116" /><path d="M36,48 Q40,52 44,48" fill="none" stroke="#0E1116" stroke-width="2" stroke-linecap="round" /></svg>`;
+      }
+      if (id === "gloom") {
+        return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="40" cy="22" r="14" fill="#DC2626" /><circle cx="34" cy="18" r="2.5" fill="#FFFFFF" /><circle cx="46" cy="24" r="3" fill="#FFFFFF" /><circle cx="40" cy="46" r="22" fill="${color}" /><path d="M28,42 L35,44 M52,42 L45,44" stroke="#0E1116" stroke-width="3" stroke-linecap="round" /><path d="M32,54 Q40,60 48,54" fill="none" stroke="#0E1116" stroke-width="2.5" stroke-linecap="round" /></svg>`;
+      }
+      if (id === "graveler") {
+        return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><polygon points="40,14 66,28 66,56 40,68 14,56 14,28" fill="${color}" /><path d="M22,36 L34,40 M58,36 L46,40" stroke="#0E1116" stroke-width="3" stroke-linecap="round" /><circle cx="30" cy="42" r="3" fill="#0E1116" /><circle cx="50" cy="42" r="3" fill="#0E1116" /><path d="M30,54 L50,54" stroke="#0E1116" stroke-width="3" stroke-linecap="round" /></svg>`;
+      }
+      if (id === "slowking") {
+        return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><polygon points="24,26 40,4 56,26" fill="#94A3B8" /><circle cx="40" cy="18" r="4" fill="#EF4444" /><circle cx="40" cy="46" r="22" fill="${color}" /><ellipse cx="40" cy="54" rx="14" ry="9" fill="#FCE7F3" /><circle cx="31" cy="40" r="3.5" fill="#FFFFFF" /><circle cx="31" cy="40" r="1.5" fill="#0E1116" /><circle cx="49" cy="40" r="3.5" fill="#FFFFFF" /><circle cx="49" cy="40" r="1.5" fill="#0E1116" /><path d="M34,54 Q40,58 46,54" fill="none" stroke="#0E1116" stroke-width="2" stroke-linecap="round" /></svg>`;
+      }
+      if (id === "mewtwo") {
+        return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><polygon points="24,24 20,8 34,20" fill="#E2E8F0" /><polygon points="56,24 60,8 46,20" fill="#E2E8F0" /><circle cx="40" cy="42" r="20" fill="#E2E8F0" /><path d="M22,52 Q40,68 58,52" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round" /><circle cx="32" cy="39" r="3.5" fill="#7E22CE" /><circle cx="48" cy="39" r="3.5" fill="#7E22CE" /><path d="M32,48 L48,48" stroke="#475569" stroke-width="2" stroke-linecap="round" /></svg>`;
+      }
+      if (id === "rayquaza") {
+        return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12,56 Q28,16 68,26" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="round" /><circle cx="24" cy="34" r="3" fill="#FACC15" /><circle cx="42" cy="24" r="3" fill="#FACC15" /><circle cx="60" cy="26" r="8" fill="${color}" /><circle cx="62" cy="24" r="2.5" fill="#EF4444" /><path d="M56,18 L48,10 M66,18 L74,12" stroke="#FACC15" stroke-width="3" stroke-linecap="round" /></svg>`;
+      }
+      if (id === "gigagengar") {
+        return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><polygon points="16,32 10,8 34,20" fill="${color}" /><polygon points="64,32 70,8 46,20" fill="${color}" /><circle cx="40" cy="44" r="25" fill="${color}" /><polygon points="24,36 36,42 26,44" fill="#FACC15" /><polygon points="56,36 44,42 54,44" fill="#FACC15" /><path d="M20,52 Q40,68 60,52 Z" fill="#FFFFFF" /></svg>`;
+      }
+      if (id === "zacian") {
+        return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><polygon points="18,32 16,12 34,24" fill="${color}" /><polygon points="62,32 64,12 46,24" fill="${color}" /><circle cx="40" cy="44" r="20" fill="${color}" /><line x1="12" y1="54" x2="68" y2="38" stroke="#FACC15" stroke-width="5" stroke-linecap="round" /><circle cx="32" cy="40" r="3" fill="#0E1116" /><circle cx="48" cy="40" r="3" fill="#0E1116" /></svg>`;
+      }
+      if (id === "zamazenta") {
+        return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><polygon points="40,12 68,26 62,56 40,68 18,56 12,26" fill="${color}" /><polygon points="40,20 58,30 54,50 40,60 26,50 22,30" fill="#FACC15" opacity="0.85" /><circle cx="32" cy="39" r="3" fill="#0E1116" /><circle cx="48" cy="39" r="3" fill="#0E1116" /></svg>`;
+      }
+      return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="40" cy="40" r="22" fill="${color}" /><circle cx="33" cy="37" r="3" fill="#0E1116" /><circle cx="47" cy="37" r="3" fill="#0E1116" /></svg>`;
+    }
+
+    /* =====================================================================
+       四、全域狀態與存檔系統
+       ===================================================================== */
+    const state = {
+      selectedStarter: "pikachu",
+      selectedDevice: "desktop",
+      selectedMode: "recall",
+      selectedDiff: "easy",
+      save: null,
+      savesByStarter: {},
+      memoryFallback: null,
+      cards: [],
+      lockedId: null,
+      typedBuffer: "",
+      score: 0,
+      combo: 0,
+      maxCombo: 0,
+      lives: CONFIG.MAX_LIVES,
+      mistakes: 0,
+      totalKeystrokes: 0,
+      correctKeystrokes: 0,
+      weakWords: [],
+      lastCustomWords: null,
+      isGameOver: false,
+      startTime: 0,
+      activeTimer: null,
+      lastTabletKeyTime: 0
+    };
+
+    function applyDeviceMode() {
+      if (state.selectedDevice === "tablet") {
+        document.body.classList.add("mode-tablet");
+      } else {
+        document.body.classList.remove("mode-tablet");
+      }
+    }
+
+    function normalizeSaveObj(parsed) {
+      if (!parsed || !POKEMON_DATA[parsed.starterId]) return null;
+      parsed.coins = typeof parsed.coins === "number" ? parsed.coins : 0;
+      parsed.bonusHp = typeof parsed.bonusHp === "number" ? parsed.bonusHp : 0;
+      parsed.defeatedBosses = Array.isArray(parsed.defeatedBosses) ? parsed.defeatedBosses : [];
+      parsed.skills = Array.isArray(parsed.skills) ? parsed.skills : [];
+      parsed.atkMultiplier = typeof parsed.atkMultiplier === "number" ? parsed.atkMultiplier : 1;
+      parsed.hpMultiplier = typeof parsed.hpMultiplier === "number" ? parsed.hpMultiplier : 1;
+      parsed.level = typeof parsed.level === "number" && parsed.level >= 1 ? parsed.level : 1;
+      parsed.exp = typeof parsed.exp === "number" && parsed.exp >= 0 ? parsed.exp : 0;
+      const maxHp = getPokemonStats(parsed.level, parsed.bonusHp, parsed).hp;
+      parsed.currentHp = typeof parsed.currentHp === "number" ? parsed.currentHp : maxHp;
+      return parsed;
+    }
+
+    function readStorageBundle() {
+      // 1. 優先嘗試 localStorage
+      try {
+        const raw = window.localStorage.getItem(CONFIG.SAVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && (parsed.savesByStarter || parsed.starterId)) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        // iOS 沙盒或隱私模式可能拒絕存取 localStorage
+      }
+
+      // 2. 次要備援：sessionStorage
+      try {
+        const raw = window.sessionStorage.getItem(CONFIG.SAVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && (parsed.savesByStarter || parsed.starterId)) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+
+      // 3. 第三備援：Cookie（iOS Safari 同源重新整理備援）
+      try {
+        const cookiePrefix = CONFIG.SAVE_KEY + "_b64=";
+        const parts = document.cookie ? document.cookie.split(";") : [];
+        for (const p of parts) {
+          const trimmed = p.trim();
+          if (trimmed.startsWith(cookiePrefix)) {
+            const b64 = decodeURIComponent(trimmed.slice(cookiePrefix.length));
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const raw = new TextDecoder().decode(bytes);
+            const parsed = JSON.parse(raw);
+            if (parsed && (parsed.savesByStarter || parsed.starterId)) {
+              return parsed;
+            }
+          }
+        }
+      } catch (e) {}
+
+      // 4. 第四備援：window.name（同分頁重新整理可保留）
+      try {
+        if (window.name && window.name.startsWith("POKEMON_EN_SAVE_V3:")) {
+          const raw = window.name.slice("POKEMON_EN_SAVE_V3:".length);
+          const parsed = JSON.parse(raw);
+          if (parsed && (parsed.savesByStarter || parsed.starterId)) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+
+      return state.memoryFallback;
+    }
+
+    function loadSave() {
+      const bundle = readStorageBundle();
+      state.savesByStarter = {};
+      let activeStarter = null;
+
+      if (bundle) {
+        if (bundle.deviceMode === "tablet" || bundle.deviceMode === "desktop") {
+          state.selectedDevice = bundle.deviceMode;
+        }
+        if (bundle.savesByStarter && typeof bundle.savesByStarter === "object") {
+          Object.entries(bundle.savesByStarter).forEach(([id, s]) => {
+            const norm = normalizeSaveObj({ ...s, starterId: id });
+            if (norm) state.savesByStarter[id] = norm;
+          });
+        }
+        const legacy = normalizeSaveObj(bundle);
+        if (legacy) {
+          state.savesByStarter[legacy.starterId] = legacy;
+          activeStarter = legacy.starterId;
+        }
+        if (bundle.lastStarterId && state.savesByStarter[bundle.lastStarterId]) {
+          activeStarter = bundle.lastStarterId;
+        }
+      }
+
+      if (activeStarter) {
+        state.save = state.savesByStarter[activeStarter];
+        state.selectedStarter = activeStarter;
+      } else {
+        state.save = null;
+      }
+      applyDeviceMode();
+    }
+
+    function writeSave() {
+      if (!state.save) return;
+      const starterId = state.save.starterId;
+      state.save.deviceMode = state.selectedDevice;
+      state.savesByStarter[starterId] = normalizeSaveObj({ ...state.save });
+
+      const payload = {
+        ...state.save,
+        lastStarterId: starterId,
+        deviceMode: state.selectedDevice,
+        savesByStarter: state.savesByStarter
+      };
+      state.memoryFallback = payload;
+
+      const serialized = JSON.stringify(payload);
+      try {
+        window.localStorage.setItem(CONFIG.SAVE_KEY, serialized);
+      } catch (e) {}
+      try {
+        window.sessionStorage.setItem(CONFIG.SAVE_KEY, serialized);
+      } catch (e) {}
+      try {
+        // 以 UTF-8 Base64 寫入 Cookie 作為 iOS Safari 備援
+        const bytes = new TextEncoder().encode(serialized);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        const b64 = encodeURIComponent(btoa(bin));
+        if (b64.length < 3600) {
+          document.cookie = `${CONFIG.SAVE_KEY}_b64=${b64}; max-age=31536000; path=/; SameSite=Lax`;
+        }
+      } catch (e) {}
+      try {
+        window.name = "POKEMON_EN_SAVE_V3:" + serialized;
+      } catch (e) {}
+    }
+
+    function ensureSaveForStarter(starterId) {
+      if (state.savesByStarter[starterId]) {
+        state.save = state.savesByStarter[starterId];
+        writeSave();
+        return;
+      }
+      if (state.save && state.save.starterId === starterId) {
+        state.savesByStarter[starterId] = state.save;
+        writeSave();
+        return;
+      }
+      const initHp = getPokemonStats(1, 0, { atkMultiplier: 1, hpMultiplier: 1 }).hp;
+      state.save = {
+        starterId,
+        deviceMode: state.selectedDevice,
+        level: 1,
+        exp: 0,
+        coins: 0,
+        bonusHp: 0,
+        atkMultiplier: 1,
+        hpMultiplier: 1,
+        currentHp: initHp,
+        defeatedBosses: [],
+        skills: []
+      };
+      state.savesByStarter[starterId] = state.save;
+      writeSave();
+    }
+
+    /* =====================================================================
+       五、DOM 參考與初始化
+       ===================================================================== */
+    const screens = {
+      menu: document.getElementById("screen-menu"),
+      game: document.getElementById("screen-game"),
+      result: document.getElementById("screen-result"),
+      boss: document.getElementById("screen-boss"),
+      battle: document.getElementById("screen-battle"),
+      shop: document.getElementById("screen-shop")
+    };
+
+    function showScreen(name) {
+      Object.values(screens).forEach(s => s.classList.remove("active"));
+      screens[name].classList.add("active");
+    }
+
+    function renderTabletKeyboard() {
+      const kb = document.getElementById("tablet-keyboard");
+      const rows = [
+        ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+        ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
+        ["HINT", "z", "x", "c", "v", "b", "n", "m", "ESC"]
+      ];
+      kb.innerHTML = "";
+      rows.forEach(row => {
+        const rowEl = document.createElement("div");
+        rowEl.className = "kb-row";
+        row.forEach(k => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          if (k === "HINT") {
+            btn.className = "kb-key kb-action";
+            btn.textContent = "提示";
+            btn.onclick = () => triggerTabletKey("Tab");
+          } else if (k === "ESC") {
+            btn.className = "kb-key kb-action esc";
+            btn.textContent = "取消鎖定";
+            btn.onclick = () => triggerTabletKey("Escape");
+          } else {
+            btn.className = "kb-key";
+            btn.textContent = k.toUpperCase();
+            btn.onclick = () => triggerTabletKey(k);
+          }
+          rowEl.appendChild(btn);
+        });
+        kb.appendChild(rowEl);
+      });
+    }
+
+    function triggerTabletKey(key) {
+      const now = Date.now();
+      if (now - state.lastTabletKeyTime < CONFIG.TABLET_DEBOUNCE_MS) return;
+      state.lastTabletKeyTime = now;
+      handleKeyInput(key);
+    }
+
+    function renderMenu() {
+      const starterGrid = document.getElementById("starter-grid");
+      starterGrid.innerHTML = "";
+      Object.keys(POKEMON_DATA).forEach(id => {
+        const savedForId = state.savesByStarter[id];
+        const lv = savedForId ? savedForId.level : 1;
+        const { name } = getPokemonStage(id, lv);
+        const btn = document.createElement("button");
+        btn.className = "btn-option starter-card" + (state.selectedStarter === id ? " selected" : "");
+        btn.innerHTML = `
+          ${getPokemonSvg(id, lv)}
+          <div style="font-weight:700;">${name}</div>
+          <div class="opt-desc mono">LV.${lv}</div>
+        `;
+        btn.onclick = () => {
+          state.selectedStarter = id;
+          if (state.savesByStarter[id]) {
+            state.save = state.savesByStarter[id];
+            writeSave();
+          }
+          renderMenu();
+        };
+        starterGrid.appendChild(btn);
+      });
+
+      const deviceGrid = document.getElementById("device-grid");
+      deviceGrid.innerHTML = "";
+      Object.entries(DEVICES).forEach(([key, info]) => {
+        const btn = document.createElement("button");
+        btn.className = "btn-option" + (state.selectedDevice === key ? " selected" : "");
+        btn.innerHTML = `<div style="font-weight:700;">${info.label}</div><div class="opt-desc">${info.desc}</div>`;
+        btn.onclick = () => {
+          state.selectedDevice = key;
+          applyDeviceMode();
+          if (state.save) writeSave();
+          renderMenu();
+        };
+        deviceGrid.appendChild(btn);
+      });
+
+      const modeGrid = document.getElementById("mode-grid");
+      modeGrid.innerHTML = "";
+      Object.entries(MODES).forEach(([key, info]) => {
+        const btn = document.createElement("button");
+        btn.className = "btn-option" + (state.selectedMode === key ? " selected" : "");
+        btn.innerHTML = `<div style="font-weight:700;">${info.label}</div><div class="opt-desc">${info.desc}</div>`;
+        btn.onclick = () => {
+          state.selectedMode = key;
+          renderMenu();
+        };
+        modeGrid.appendChild(btn);
+      });
+
+      const diffGrid = document.getElementById("diff-grid");
+      diffGrid.innerHTML = "";
+      Object.entries(WORD_POOLS).forEach(([key, info]) => {
+        const btn = document.createElement("button");
+        btn.className = "btn-option" + (state.selectedDiff === key ? " selected" : "");
+        btn.innerHTML = `<div style="font-weight:700;">${info.label}</div><div class="opt-desc">${info.desc}</div>`;
+        btn.onclick = () => {
+          state.selectedDiff = key;
+          renderMenu();
+        };
+        diffGrid.appendChild(btn);
+      });
+
+      const btnCont = document.getElementById("btn-continue");
+      const contSave = state.savesByStarter[state.selectedStarter] || state.save;
+      if (contSave) {
+        const { name } = getPokemonStage(contSave.starterId, contSave.level);
+        btnCont.style.display = "inline-block";
+        btnCont.textContent = `繼續（${name} LV.${contSave.level}）`;
+      } else {
+        btnCont.style.display = "none";
+      }
+    }
+
+    /* =====================================================================
+       六、粒子特效系統（消除單字時觸發）
+       ===================================================================== */
+    const canvas = document.getElementById("fx-canvas");
+    const ctx = canvas.getContext("2d");
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function spawnParticles(rect, color = "#C6F24E") {
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      for (let i = 0; i < 18; i++) {
+        const angle = (Math.PI * 2 * i) / 18 + (Math.random() - 0.5) * 0.4;
+        const speed = 2 + Math.random() * 4;
+        particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 3 + Math.random() * 3,
+          alpha: 1,
+          color
+        });
+      }
+    }
+
+    function updateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= 0.03;
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(updateParticles);
+    }
+    requestAnimationFrame(updateParticles);
+
+    /* =====================================================================
+       七、核心遊戲邏輯
+       ===================================================================== */
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function startGame(customWords = null) {
+      ensureSaveForStarter(state.selectedStarter);
+      applyDeviceMode();
+      state.lastCustomWords = customWords;
+
+      let chosen = [];
+      if (customWords && customWords.length > 0) {
+        chosen = customWords;
+      } else {
+        const pool = WORD_POOLS[state.selectedDiff].list;
+        chosen = shuffle(pool).slice(0, CONFIG.WORDS_PER_STAGE);
+      }
+
+      state.cards = [];
+      let uid = 1;
+      chosen.forEach(w => {
+        if (state.selectedMode === "mixed") {
+          state.cards.push({
+            id: uid++,
+            en: w.en.toLowerCase(),
+            zh: w.zh,
+            showFirst: !!w.showFirst,
+            phase: "copy",
+            showEn: true,
+            usedHint: false,
+            done: false
+          });
+        } else {
+          state.cards.push({
+            id: uid++,
+            en: w.en.toLowerCase(),
+            zh: w.zh,
+            showFirst: !!w.showFirst,
+            phase: state.selectedMode,
+            showEn: state.selectedMode === "copy",
+            usedHint: false,
+            done: false
+          });
+        }
+      });
+
+      state.lockedId = null;
+      state.typedBuffer = "";
+      state.score = 0;
+      state.combo = 0;
+      state.maxCombo = 0;
+      state.lives = CONFIG.MAX_LIVES;
+      state.mistakes = 0;
+      state.totalKeystrokes = 0;
+      state.correctKeystrokes = 0;
+      state.weakWords = [];
+      state.isGameOver = false;
+      state.startTime = Date.now();
+
+      if (state.activeTimer) clearInterval(state.activeTimer);
+      state.activeTimer = setInterval(updateHud, 250);
+
+      showScreen("game");
+      renderCards();
+      updateHud();
+    }
+
+    function getActiveCards() {
+      return state.cards.filter(c => !c.done);
+    }
+
+    function getLockedCard() {
+      return state.cards.find(c => c.id === state.lockedId && !c.done) || null;
+    }
+
+    function calculateWpm() {
+      const minutes = (Date.now() - state.startTime) / 60000;
+      if (minutes <= 0.01) return 0;
+      return Math.round((state.correctKeystrokes / 5) / minutes);
+    }
+
+    function calculateAcc() {
+      if (state.totalKeystrokes === 0) return 100;
+      return Math.round((state.correctKeystrokes / state.totalKeystrokes) * 100);
+    }
+
+    function updateHud() {
+      document.getElementById("hud-score").textContent = state.score;
+      document.getElementById("hud-combo").textContent = state.combo;
+      document.getElementById("hud-lives").textContent = state.lives;
+      document.getElementById("hud-remain").textContent = getActiveCards().length;
+      document.getElementById("hud-wpm").textContent = calculateWpm();
+      document.getElementById("hud-acc").textContent = `${calculateAcc()}%`;
+      document.getElementById("hud-mistakes").textContent = `${state.mistakes}/${CONFIG.MISTAKES_PER_LIFE}`;
+      document.getElementById("typing-text").textContent = state.typedBuffer;
+    }
+
+    function renderCards() {
+      const grid = document.getElementById("cards-grid");
+      grid.innerHTML = "";
+      state.cards.forEach(card => {
+        if (card.done) return;
+        const isLocked = card.id === state.lockedId;
+        const el = document.createElement("div");
+        el.id = `card-${card.id}`;
+        el.className = "word-card" + (isLocked ? " locked" : "");
+
+        let badgeHtml = "";
+        if (card.usedHint) {
+          badgeHtml = `<span class="card-badge hint">已提示</span>`;
+        } else if (card.phase === "recall" && state.selectedMode === "mixed") {
+          badgeHtml = `<span class="card-badge recall">回想</span>`;
+        }
+
+        let enHtml = "";
+        const typedLen = isLocked ? state.typedBuffer.length : 0;
+        if (card.showEn || card.usedHint) {
+          const donePart = card.en.slice(0, typedLen);
+          const todoPart = card.en.slice(typedLen);
+          const todoClass = card.usedHint ? "letter-hint" : "letter-todo";
+          enHtml = `<span class="letter-done">${donePart}</span><span class="${todoClass}">${todoPart}</span>`;
+        } else if (card.showFirst && typedLen === 0) {
+          const firstChar = card.en[0];
+          const blankCount = Math.max(0, card.en.length - 1);
+          enHtml = `<span class="letter-todo">${firstChar} ${"_ ".repeat(blankCount).trim()}</span>`;
+        } else {
+          const donePart = isLocked ? state.typedBuffer : "";
+          const blankCount = Math.max(0, card.en.length - typedLen);
+          enHtml = `<span class="letter-done">${donePart}</span><span class="letter-todo">${"_ ".repeat(blankCount).trim()}</span>`;
+        }
+
+        el.innerHTML = `
+          ${badgeHtml}
+          <div class="speak-row">
+            <button type="button" class="btn-speak btn-speak-zh">唸出中文</button>
+            <button type="button" class="btn-speak btn-speak-en">唸出英文</button>
+          </div>
+          <div class="card-zh">${card.zh}</div>
+          <div class="card-en">${enHtml}</div>
+        `;
+        el.querySelector(".btn-speak-zh").addEventListener("click", (e) => {
+          e.stopPropagation();
+          speakChinese(card.zh);
+        });
+        el.querySelector(".btn-speak-en").addEventListener("click", (e) => {
+          e.stopPropagation();
+          speakEnglish(card.en);
+        });
+        grid.appendChild(el);
+      });
+    }
+
+    function triggerErrorFlash() {
+      const inputArea = document.getElementById("input-area");
+      inputArea.classList.remove("error-flash");
+      void inputArea.offsetWidth;
+      inputArea.classList.add("error-flash");
+
+      const locked = getLockedCard();
+      if (locked) {
+        const cardEl = document.getElementById(`card-${locked.id}`);
+        if (cardEl) {
+          cardEl.classList.remove("error-flash");
+          void cardEl.offsetWidth;
+          cardEl.classList.add("error-flash");
+        }
+      }
+
+      setTimeout(() => {
+        inputArea.classList.remove("error-flash");
+      }, 260);
+    }
+
+    function addWeakWord(wordObj) {
+      if (!state.weakWords.some(w => w.en === wordObj.en)) {
+        state.weakWords.push({ en: wordObj.en, zh: wordObj.zh });
+      }
+    }
+
+    function handleMistake() {
+      state.mistakes += 1;
+      state.combo = 0;
+      triggerErrorFlash();
+
+      if (state.mistakes >= CONFIG.MISTAKES_PER_LIFE) {
+        state.mistakes = 0;
+        state.lives -= 1;
+        if (state.lives <= 0) {
+          state.lives = 0;
+          endGame(false);
+        }
+      }
+      updateHud();
+    }
+
+    function handleKeyInput(key) {
+      if (!screens.game.classList.contains("active") || state.isGameOver) return;
+
+      if (key === "Escape") {
+        state.lockedId = null;
+        state.typedBuffer = "";
+        renderCards();
+        updateHud();
+        return;
+      }
+
+      if (key === "Tab") {
+        let target = getLockedCard();
+        if (!target) {
+          const active = getActiveCards();
+          if (active.length === 0) return;
+          target = active[0];
+          state.lockedId = target.id;
+        }
+        if (!target.usedHint) {
+          target.usedHint = true;
+          state.combo = 0;
+          addWeakWord(target);
+        }
+        renderCards();
+        updateHud();
+        return;
+      }
+
+      if (!/^[a-zA-Z]$/.test(key)) return;
+      const ch = key.toLowerCase();
+      state.totalKeystrokes += 1;
+
+      let locked = getLockedCard();
+      if (!locked) {
+        const match = getActiveCards().find(c => c.en.startsWith(ch));
+        if (!match) {
+          handleMistake();
+          return;
+        }
+        locked = match;
+        state.lockedId = locked.id;
+        state.typedBuffer = ch;
+        state.correctKeystrokes += 1;
+      } else {
+        const expected = locked.en[state.typedBuffer.length];
+        if (ch !== expected) {
+          handleMistake();
+          return;
+        }
+        state.typedBuffer += ch;
+        state.correctKeystrokes += 1;
+      }
+
+      if (state.typedBuffer === locked.en) {
+        speakEnglish(locked.en);
+
+        const cardEl = document.getElementById(`card-${locked.id}`);
+        if (cardEl) {
+          spawnParticles(cardEl.getBoundingClientRect(), locked.usedHint ? "#D29922" : "#C6F24E");
+        }
+
+        if (!locked.usedHint) {
+          state.combo += 1;
+          if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+        }
+        const rawScore = CONFIG.BASE_WORD_SCORE + state.combo * CONFIG.COMBO_BONUS_SCORE;
+        const gained = locked.usedHint ? Math.round(rawScore * CONFIG.HINT_SCORE_MULTIPLIER) : rawScore;
+        state.score += gained;
+
+        locked.done = true;
+        state.lockedId = null;
+        state.typedBuffer = "";
+
+        if (state.selectedMode === "mixed" && locked.phase === "copy") {
+          state.cards.push({
+            id: Date.now() + Math.floor(Math.random() * 1000),
+            en: locked.en,
+            zh: locked.zh,
+            showFirst: !!locked.showFirst,
+            phase: "recall",
+            showEn: false,
+            usedHint: false,
+            done: false
+          });
+        }
+
+        if (getActiveCards().length === 0) {
+          endGame(true);
+          return;
+        }
+      }
+
+      renderCards();
+      updateHud();
+    }
+
+    function endGame(victory) {
+      state.isGameOver = true;
+      if (state.activeTimer) clearInterval(state.activeTimer);
+
+      getActiveCards().forEach(c => addWeakWord(c));
+
+      const oldLevel = state.save.level;
+      const oldStage = getPokemonStage(state.save.starterId, oldLevel).name;
+
+      let expGain = CONFIG.EXP_BASE + Math.floor(state.score / CONFIG.EXP_SCORE_DIVISOR);
+      if (!victory) {
+        expGain = Math.floor(expGain * CONFIG.EXP_FAIL_RATIO);
+      }
+
+      state.save.exp += expGain;
+      while (state.save.exp >= getExpNeeded(state.save.level)) {
+        state.save.exp -= getExpNeeded(state.save.level);
+        state.save.level += 1;
+      }
+
+      let coinGain = 0;
+      if (victory) {
+        coinGain = CONFIG.COIN_MIN_PER_STAGE + Math.floor(Math.random() * (CONFIG.COIN_MAX_PER_STAGE - CONFIG.COIN_MIN_PER_STAGE + 1));
+        state.save.coins = (state.save.coins || 0) + coinGain;
+      }
+      writeSave();
+
+      const newStage = getPokemonStage(state.save.starterId, state.save.level).name;
+      const evoBanner = document.getElementById("evo-banner");
+      const evoCompare = document.getElementById("evo-compare");
+      const coinText = coinGain > 0 ? `，獲得 ${coinGain} 金幣` : "";
+      if (newStage !== oldStage) {
+        evoBanner.style.display = "block";
+        evoBanner.textContent = `恭喜！${oldStage} 進化成為 ${newStage} 了（獲得 ${expGain} 經驗${coinText}）`;
+        evoCompare.style.display = "flex";
+        evoCompare.innerHTML = `
+          <div class="evo-unit">
+            ${getPokemonSvg(state.save.starterId, oldLevel)}
+            <span style="color:var(--text-muted);">${oldStage}</span>
+          </div>
+          <span class="evo-arrow">&rarr;</span>
+          <div class="evo-unit">
+            ${getPokemonSvg(state.save.starterId, state.save.level)}
+            <span style="color:var(--accent);">${newStage}</span>
+          </div>
+        `;
+      } else if (state.save.level > oldLevel) {
+        evoBanner.style.display = "block";
+        evoBanner.textContent = `等級提升！升到 LV.${state.save.level}（獲得 ${expGain} 經驗${coinText}）`;
+        evoCompare.style.display = "none";
+      } else {
+        evoBanner.style.display = "block";
+        evoBanner.textContent = `本次獲得 ${expGain} 經驗值${coinText}`;
+        evoCompare.style.display = "none";
+      }
+
+      document.getElementById("result-title").textContent = victory ? "關卡完成" : "挑戰結束";
+      document.getElementById("result-sub").textContent = victory ? "做得好，所有單字都已經消除" : "生命歸零，再接再厲";
+      document.getElementById("res-score").textContent = state.score;
+      document.getElementById("res-wpm").textContent = calculateWpm();
+      document.getElementById("res-acc").textContent = `${calculateAcc()}%`;
+      document.getElementById("res-combo").textContent = state.maxCombo;
+
+      renderResultPokemonBox();
+
+      const reviewList = document.getElementById("review-list");
+      const btnWeak = document.getElementById("btn-practice-weak");
+      reviewList.innerHTML = "";
+      if (state.weakWords.length === 0) {
+        reviewList.innerHTML = `<div class="subtitle" style="text-align:center; padding:10px;">本次沒有漏字或使用提示，表現非常出色。</div>`;
+        btnWeak.style.display = "none";
+      } else {
+        state.weakWords.forEach(w => {
+          const item = document.createElement("div");
+          item.className = "review-item";
+          item.innerHTML = `<span class="review-en">${w.en}</span><span class="review-zh">${w.zh}</span>`;
+          reviewList.appendChild(item);
+        });
+        btnWeak.style.display = "inline-block";
+      }
+
+      showScreen("result");
+    }
+
+    function renderResultPokemonBox() {
+      const needed = getExpNeeded(state.save.level);
+      const pct = Math.min(100, Math.round((state.save.exp / needed) * 100));
+      const pStats = getPokemonStats(state.save.level, state.save.bonusHp || 0);
+      const curHp = typeof state.save.currentHp === "number" ? state.save.currentHp : pStats.hp;
+      const stageName = getPokemonStage(state.save.starterId, state.save.level).name;
+      const defeated = state.save.defeatedBosses || [];
+      const learnedSkills = (state.save.skills || [])
+        .map(sid => SHOP_ITEMS.find(x => x.id === sid))
+        .filter(Boolean);
+      const skillHtml = learnedSkills.length > 0
+        ? `<div class="badge-row">
+            <span style="font-size:0.75rem; color:var(--text-muted);">已學會技能：</span>
+            ${learnedSkills.map(s => `<span class="stat-chip" style="color:var(--danger); border-color:var(--danger);">${s.name}</span>`).join("")}
+          </div>`
+        : "";
+      const badgeHtml = defeated.length > 0
+        ? `<div class="badge-row">
+            <span style="font-size:0.75rem; color:var(--text-muted);">已擊敗魔王：</span>
+            ${defeated.map(bid => {
+              const b = BOSS_LIST.find(x => x.id === bid);
+              return b ? `<span class="boss-badge-icon">${getBossSvg(bid)}${b.name}</span>` : "";
+            }).join("")}
+          </div>`
+        : "";
+
+      document.getElementById("result-pokemon-box").innerHTML = `
+        ${getPokemonSvg(state.save.starterId, state.save.level)}
+        <div class="pokemon-info">
+          <div class="pokemon-header">
+            <span class="pokemon-name">${stageName}</span>
+            <span class="pokemon-lv">LV.${state.save.level}</span>
+          </div>
+          <div class="stat-chips">
+            <span class="stat-chip">攻擊 ${pStats.atk}</span>
+            <span class="stat-chip">生命 ${curHp} / ${pStats.hp}</span>
+            <span class="stat-chip" style="color:var(--accent);">金幣 ${state.save.coins || 0}</span>
+          </div>
+          <div class="exp-bar-bg">
+            <div class="exp-bar-fill" style="width:${pct}%"></div>
+          </div>
+          <div class="exp-text">
+            <span>經驗值</span>
+            <span>${state.save.exp} / ${needed}</span>
+          </div>
+          ${skillHtml}
+          ${badgeHtml}
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       七之二、魔王關卡與商店邏輯
+       ===================================================================== */
+    function renderBossScreen() {
+      const defeated = state.save.defeatedBosses || [];
+      document.getElementById("boss-coin-bar").textContent = `目前持有金幣：${state.save.coins || 0}`;
+      const grid = document.getElementById("boss-grid");
+      grid.innerHTML = "";
+
+      BOSS_LIST.forEach(boss => {
+        const isDefeated = defeated.includes(boss.id);
+        const card = document.createElement("div");
+        card.className = "boss-card" + (isDefeated ? " defeated" : "");
+        card.innerHTML = `
+          ${getBossSvg(boss.id)}
+          <div style="font-size:1.1rem; font-weight:800;">${boss.name}</div>
+          <div class="stat-chips">
+            <span class="stat-chip">攻擊 ${boss.atk}</span>
+            <span class="stat-chip">生命 ${boss.hp}</span>
+          </div>
+          <div class="subtitle" style="font-size:0.82rem;">獎勵金幣：${boss.rewardCoins}</div>
+          <button class="${isDefeated ? "btn-secondary" : "btn-primary"}" ${isDefeated ? "disabled" : ""} style="width:100%; padding:10px;">
+            ${isDefeated ? "已擊敗" : "挑戰"}
+          </button>
+        `;
+        if (!isDefeated) {
+          card.querySelector("button").onclick = () => startBossBattle(boss);
+        }
+        grid.appendChild(card);
+      });
+
+      showScreen("boss");
+    }
+
+    function startBossBattle(boss) {
+      const pStats = getPokemonStats(state.save.level, state.save.bonusHp || 0);
+      const pName = getPokemonStage(state.save.starterId, state.save.level).name;
+      let pHp = typeof state.save.currentHp === "number" ? state.save.currentHp : pStats.hp;
+      let bHp = boss.hp;
+
+      const logEl = document.getElementById("battle-log");
+      const bannerEl = document.getElementById("battle-result-banner");
+      const backBtn = document.getElementById("btn-battle-back");
+      logEl.innerHTML = "";
+      bannerEl.style.display = "none";
+      backBtn.style.display = "none";
+      document.getElementById("battle-title").textContent = `${pName} VS ${boss.name}`;
+
+      function updateArena() {
+        const pDead = pHp <= 0;
+        const bDead = bHp <= 0;
+        document.getElementById("battle-arena").innerHTML = `
+          <div class="battle-unit ${pDead ? "dead" : ""}">
+            ${getPokemonSvg(state.save.starterId, state.save.level)}
+            <div style="font-weight:800;">${pName}</div>
+            <div class="stat-chips">
+              <span class="stat-chip">攻擊 ${pStats.atk}</span>
+              <span class="stat-chip">生命 ${Math.max(0, pHp)}</span>
+            </div>
+          </div>
+          <div style="font-family:var(--font-mono); font-size:1.4rem; font-weight:800; color:var(--text-muted); text-align:center;">VS</div>
+          <div class="battle-unit ${bDead ? "dead" : ""}">
+            ${getBossSvg(boss.id)}
+            <div style="font-weight:800;">${boss.name}</div>
+            <div class="stat-chips">
+              <span class="stat-chip">攻擊 ${boss.atk}</span>
+              <span class="stat-chip">生命 ${Math.max(0, bHp)}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      function appendLog(text, cls = "") {
+        const line = document.createElement("div");
+        line.className = "battle-log-line" + (cls ? ` ${cls}` : "");
+        line.textContent = text;
+        logEl.appendChild(line);
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      updateArena();
+      showScreen("battle");
+
+      let round = 1;
+      let currentBossAtk = boss.atk;
+      function runRound() {
+        appendLog(`--- 第 ${round} 回合 ---`, "round");
+
+        let nullifyPlayerAtk = false;
+        let bossBonusDmg = 0;
+        if (boss.skill && Math.random() < boss.skill.chance) {
+          const sk = boss.skill;
+          if (sk.type === "nullifyPlayerAtk") {
+            nullifyPlayerAtk = true;
+            appendLog(`${boss.name} 使出【${sk.name}】！本回合 ${pName} 的攻擊無效！`, "skill-hit");
+          } else if (sk.type === "bonusDmg") {
+            bossBonusDmg = sk.value;
+            appendLog(`${boss.name} 使出【${sk.name}】！${pName} 將額外扣除 ${sk.value} 生命！`, "skill-hit");
+          } else if (sk.type === "doubleAtk") {
+            currentBossAtk *= 2;
+            appendLog(`${boss.name} 使出【${sk.name}】！攻擊力變成兩倍（${currentBossAtk}）直到戰鬥結束！`, "skill-hit");
+          } else if (sk.type === "heal") {
+            bHp += sk.value;
+            appendLog(`${boss.name} 使出【${sk.name}】！恢復 ${sk.value} 點生命（目前 ${bHp}）！`, "skill-hit");
+          }
+        }
+
+        if (!nullifyPlayerAtk) {
+          bHp -= pStats.atk;
+          appendLog(`${pName} 發動攻擊，造成 ${pStats.atk} 點傷害（${boss.name} 剩餘生命 ${Math.max(0, bHp)}）`);
+
+          const learnedSkills = (state.save.skills || [])
+            .map(sid => SHOP_ITEMS.find(x => x.id === sid && x.type === "skill"))
+            .filter(Boolean);
+          const triggeredSkills = learnedSkills.filter(skill => Math.random() < skill.chance);
+          if (triggeredSkills.length > 0) {
+            triggeredSkills.sort((a, b) => b.bonusDmg - a.bonusDmg);
+            const bestSkill = triggeredSkills[0];
+            bHp -= bestSkill.bonusDmg;
+            appendLog(`${pName} 使出【${bestSkill.name}】！${boss.name} 額外扣除 ${bestSkill.bonusDmg} 生命（剩餘生命 ${Math.max(0, bHp)}）`, "skill-hit");
+          }
+        } else {
+          appendLog(`${pName} 的攻擊被擋下了，沒有造成傷害。`);
+        }
+
+        const totalBossDmg = currentBossAtk + bossBonusDmg;
+        pHp -= totalBossDmg;
+        appendLog(`${boss.name} 反擊，造成 ${currentBossAtk} 點傷害（${pName} 剩餘生命 ${Math.max(0, pHp)}）`, "dmg");
+
+        const playerDead = pHp < 0 || pHp === 0;
+        const bossDead = bHp < 0 || bHp === 0;
+
+        if (playerDead) pHp = 0;
+        updateArena();
+
+        if (bossDead && !playerDead) {
+          state.save.currentHp = Math.max(0, pHp);
+          state.save.coins = (state.save.coins || 0) + boss.rewardCoins;
+          if (!state.save.defeatedBosses.includes(boss.id)) {
+            state.save.defeatedBosses.push(boss.id);
+          }
+          writeSave();
+          bannerEl.style.display = "block";
+          bannerEl.style.borderColor = "var(--accent)";
+          bannerEl.style.color = "var(--accent)";
+          bannerEl.textContent = `挑戰成功！擊敗 ${boss.name}，獲得 ${boss.rewardCoins} 金幣並取得徽章。剩餘生命 ${state.save.currentHp} 已存檔。`;
+          backBtn.style.display = "inline-block";
+          return;
+        }
+
+        if (playerDead) {
+          state.save.currentHp = 0;
+          state.save.coins = Math.max(0, (state.save.coins || 0) - CONFIG.BOSS_FAIL_COIN_PENALTY);
+          writeSave();
+          bannerEl.style.display = "block";
+          bannerEl.style.borderColor = "var(--danger)";
+          bannerEl.style.color = "var(--danger)";
+          bannerEl.textContent = `挑戰失敗！${pName} 倒下了（生命歸零並已存檔），扣除 ${CONFIG.BOSS_FAIL_COIN_PENALTY} 金幣（目前金幣：${state.save.coins}）。`;
+          backBtn.style.display = "inline-block";
+          return;
+        }
+
+        round += 1;
+        setTimeout(runRound, 650);
+      }
+
+      setTimeout(runRound, 400);
+    }
+
+    let lastShopMessage = "";
+
+    function renderShopScreen() {
+      const coins = state.save.coins || 0;
+      const ownedSkills = state.save.skills || [];
+      document.getElementById("shop-coin-bar").textContent = `目前持有金幣：${coins}`;
+      const msgBar = document.getElementById("shop-msg-bar");
+      if (lastShopMessage) {
+        msgBar.style.display = "block";
+        msgBar.textContent = lastShopMessage;
+      } else {
+        msgBar.style.display = "none";
+      }
+
+      const grid = document.getElementById("shop-grid");
+      grid.innerHTML = "";
+
+      SHOP_ITEMS.forEach(item => {
+        const isSkill = item.type === "skill";
+        const isOwned = isSkill && ownedSkills.includes(item.id);
+        const isWrongStarter = isSkill && item.starterId !== state.save.starterId;
+        const isLowLevel = isSkill && item.reqLv && state.save.level < item.reqLv;
+        const canBuy = !isOwned && !isWrongStarter && !isLowLevel && coins >= item.cost;
+
+        let btnText = "購買";
+        if (isOwned) btnText = "已學會";
+        else if (isWrongStarter) btnText = `限 ${item.reqStageName || POKEMON_DATA[item.starterId].stages[0].name} 購買`;
+        else if (isLowLevel) btnText = `需進化為 ${item.reqStageName} (LV.${item.reqLv})`;
+        else if (coins < item.cost) btnText = "金幣不足";
+
+        const card = document.createElement("div");
+        card.className = "shop-card";
+        card.innerHTML = `
+          <div style="font-size:1.1rem; font-weight:800;">${item.name}</div>
+          <div class="subtitle" style="font-size:0.85rem;">${item.desc}</div>
+          <div class="stat-chip" style="color:var(--accent);">價格 ${item.cost} 金幣</div>
+          <button class="${canBuy ? "btn-primary" : "btn-secondary"}" ${canBuy ? "" : "disabled"} style="width:100%; padding:10px; opacity:${canBuy ? 1 : 0.5};">
+            ${btnText}
+          </button>
+        `;
+        if (canBuy) {
+          card.querySelector("button").onclick = () => {
+            state.save.coins -= item.cost;
+            if (isSkill) {
+              if (!Array.isArray(state.save.skills)) state.save.skills = [];
+              state.save.skills.push(item.id);
+            } else if (typeof item.apply === "function") {
+              item.apply(state.save);
+            }
+            writeSave();
+            lastShopMessage = `購買成功！已獲得「${item.name}」。`;
+            renderShopScreen();
+          };
+        }
+        grid.appendChild(card);
+      });
+
+      showScreen("shop");
+    }
+
+    /* =====================================================================
+       八、事件監聽
+       ===================================================================== */
+    window.addEventListener("keydown", e => {
+      if (!screens.game.classList.contains("active")) return;
+      if (e.key === "Tab") {
+        e.preventDefault();
+        handleKeyInput("Tab");
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      handleKeyInput(e.key);
+    });
+
+    const mobileInput = document.getElementById("mobile-input");
+    function focusMobileInput() {
+      if (state.selectedDevice === "tablet") return;
+      mobileInput.value = "";
+      mobileInput.focus();
+    }
+    mobileInput.addEventListener("input", e => {
+      const val = e.target.value;
+      if (val) {
+        const lastChar = val[val.length - 1];
+        handleKeyInput(lastChar);
+        mobileInput.value = "";
+      }
+    });
+
+    document.getElementById("input-area").addEventListener("click", focusMobileInput);
+    document.getElementById("btn-mobile-kb").addEventListener("click", focusMobileInput);
+
+    document.getElementById("btn-start").onclick = () => startGame(null);
+    document.getElementById("btn-continue").onclick = () => {
+      const contSave = state.savesByStarter[state.selectedStarter] || state.save;
+      if (contSave) {
+        state.selectedStarter = contSave.starterId;
+        state.save = contSave;
+        writeSave();
+      }
+      startGame(null);
+    };
+    document.getElementById("btn-abort").onclick = () => {
+      if (state.activeTimer) clearInterval(state.activeTimer);
+      renderMenu();
+      showScreen("menu");
+    };
+    document.getElementById("btn-retry").onclick = () => startGame(null);
+    document.getElementById("btn-practice-weak").onclick = () => startGame([...state.weakWords]);
+    document.getElementById("btn-open-boss").onclick = () => renderBossScreen();
+    document.getElementById("btn-open-shop").onclick = () => renderShopScreen();
+    document.getElementById("btn-boss-back").onclick = () => {
+      renderResultPokemonBox();
+      showScreen("result");
+    };
+    document.getElementById("btn-battle-back").onclick = () => renderBossScreen();
+    document.getElementById("btn-shop-back").onclick = () => {
+      renderResultPokemonBox();
+      showScreen("result");
+    };
+    document.getElementById("btn-back-menu").onclick = () => {
+      renderMenu();
+      showScreen("menu");
+    };
+
+    // iOS Safari 離開/重新整理前確保存檔已寫入
+    window.addEventListener("pagehide", () => {
+      if (state.save) writeSave();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden" && state.save) {
+        writeSave();
+      }
+    });
+
+    // 啟動
+    renderTabletKeyboard();
+    loadSave();
+    renderMenu();
+  </script>
+</body>
+</html>
