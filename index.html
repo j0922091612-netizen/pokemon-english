@@ -2386,15 +2386,18 @@
         }
         const s = state.savesByStarter[id];
         const stats = getPokemonStats(s.level, s.bonusHp || 0, s);
+        // 團體戰開始前，自動將四位角色的生命補滿
+        s.currentHp = stats.hp;
         return {
           id,
           save: s,
           name: getPokemonStage(id, s.level).name,
           atk: stats.atk,
           maxHp: stats.hp,
-          hp: typeof s.currentHp === "number" ? s.currentHp : stats.hp
+          hp: stats.hp
         };
       });
+      writeSave();
 
       let bHp = boss.hp;
       let currentBossAtk = boss.atk;
