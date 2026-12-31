@@ -1099,8 +1099,15 @@
       EVO1_MULTIPLIER: 2,           // 第一次進化後攻擊與生命倍率
       EVO_ATK_PER_LV: 2,            // 進化後每升 1 級增加攻擊力
       EVO_HP_PER_LV: 10,            // 進化後每升 1 級增加生命值
-      COIN_MIN_PER_STAGE: 1,        // 過關最少獲得金幣
-      COIN_MAX_PER_STAGE: 3,        // 過關最多獲得金幣
+      START_LV: 1,                  // 角色起始等級
+      BONUS_START_LV: 15,           // 開始享有每 5 級額外成長的等級
+      LV_STEP: 5,                   // 每隔幾級獲得額外成長
+      ATK_PER_STEP: 10,             // 達到 LV.15 後每隔 5 級增加攻擊力
+      HP_PER_STEP: 100,             // 達到 LV.15 後每隔 5 級增加生命值
+      COIN_MIN_PER_STAGE: 5,        // 過關最少獲得金幣
+      COIN_MAX_PER_STAGE: 10,       // 過關最多獲得金幣
+      COIN_JACKPOT_CHANCE: 0.01,    // 過關獲得 100 金幣的機率（1%）
+      COIN_JACKPOT_AMOUNT: 100,     // 大獎金幣數量
       BOSS_FAIL_COIN_PENALTY: 20,   // 挑戰魔王失敗扣除金幣數
       TABLET_DEBOUNCE_MS: 80        // 平板虛擬鍵盤防連點冷卻時間（毫秒）
     };
@@ -1292,6 +1299,10 @@
     function getPokemonStats(level, bonusHp = 0, saveObj = state.save) {
       const atkMult = (saveObj && typeof saveObj.atkMultiplier === "number") ? saveObj.atkMultiplier : 1;
       const hpMult = (saveObj && typeof saveObj.hpMultiplier === "number") ? saveObj.hpMultiplier : 1;
+      // 達到 LV.15 時 +1 次，之後每升 5 級（LV.20, LV.25...）再 +1 次
+      const steps = level >= CONFIG.BONUS_START_LV
+        ? Math.floor((level - CONFIG.BONUS_START_LV) / CONFIG.LV_STEP) + 1
+        : 0;
       let baseAtk, baseHp;
       if (level < CONFIG.EVO1_LV) {
         baseAtk = CONFIG.BASE_ATK + (level - 1) * CONFIG.ATK_PER_LV;
@@ -1300,8 +1311,8 @@
         const preEvoAtk = CONFIG.BASE_ATK + (CONFIG.EVO1_LV - 1) * CONFIG.ATK_PER_LV;
         const preEvoHp = CONFIG.BASE_HP + (CONFIG.EVO1_LV - 1) * CONFIG.HP_PER_LV;
         const postLevels = level - CONFIG.EVO1_LV;
-        baseAtk = preEvoAtk * CONFIG.EVO1_MULTIPLIER + postLevels * CONFIG.EVO_ATK_PER_LV;
-        baseHp = preEvoHp * CONFIG.EVO1_MULTIPLIER + postLevels * CONFIG.EVO_HP_PER_LV + bonusHp;
+        baseAtk = preEvoAtk * CONFIG.EVO1_MULTIPLIER + postLevels * CONFIG.EVO_ATK_PER_LV + steps * CONFIG.ATK_PER_STEP;
+        baseHp = preEvoHp * CONFIG.EVO1_MULTIPLIER + postLevels * CONFIG.EVO_HP_PER_LV + steps * CONFIG.HP_PER_STEP + bonusHp;
       }
       return {
         atk: Math.round(baseAtk * atkMult),
@@ -1496,7 +1507,7 @@
       parsed.skills = Array.isArray(parsed.skills) ? parsed.skills : [];
       parsed.atkMultiplier = typeof parsed.atkMultiplier === "number" ? parsed.atkMultiplier : 1;
       parsed.hpMultiplier = typeof parsed.hpMultiplier === "number" ? parsed.hpMultiplier : 1;
-      parsed.level = typeof parsed.level === "number" && parsed.level >= 1 ? parsed.level : 1;
+      parsed.level = typeof parsed.level === "number" && parsed.level >= CONFIG.START_LV ? parsed.level : CONFIG.START_LV;
       parsed.exp = typeof parsed.exp === "number" && parsed.exp >= 0 ? parsed.exp : 0;
       const maxHp = getPokemonStats(parsed.level, parsed.bonusHp, parsed).hp;
       parsed.currentHp = typeof parsed.currentHp === "number" ? parsed.currentHp : maxHp;
@@ -1643,11 +1654,11 @@
         writeSave();
         return;
       }
-      const initHp = getPokemonStats(1, 0, { atkMultiplier: 1, hpMultiplier: 1 }).hp;
+      const initHp = getPokemonStats(CONFIG.START_LV, 0, { atkMultiplier: 1, hpMultiplier: 1 }).hp;
       state.save = {
         starterId,
         deviceMode: state.selectedDevice,
-        level: 1,
+        level: CONFIG.START_LV,
         exp: 0,
         coins: 0,
         bonusHp: 0,
@@ -1723,7 +1734,7 @@
       starterGrid.innerHTML = "";
       Object.keys(POKEMON_DATA).forEach(id => {
         const savedForId = state.savesByStarter[id];
-        const lv = savedForId ? savedForId.level : 1;
+        const lv = savedForId ? savedForId.level : CONFIG.START_LV;
         const { name } = getPokemonStage(id, lv);
         const btn = document.createElement("button");
         btn.className = "btn-option starter-card" + (state.selectedStarter === id ? " selected" : "");
@@ -2167,8 +2178,14 @@
       }
 
       let coinGain = 0;
+      let isJackpot = false;
       if (victory) {
-        coinGain = CONFIG.COIN_MIN_PER_STAGE + Math.floor(Math.random() * (CONFIG.COIN_MAX_PER_STAGE - CONFIG.COIN_MIN_PER_STAGE + 1));
+        if (Math.random() < CONFIG.COIN_JACKPOT_CHANCE) {
+          coinGain = CONFIG.COIN_JACKPOT_AMOUNT;
+          isJackpot = true;
+        } else {
+          coinGain = CONFIG.COIN_MIN_PER_STAGE + Math.floor(Math.random() * (CONFIG.COIN_MAX_PER_STAGE - CONFIG.COIN_MIN_PER_STAGE + 1));
+        }
         state.save.coins = (state.save.coins || 0) + coinGain;
       }
       writeSave();
@@ -2176,7 +2193,9 @@
       const newStage = getPokemonStage(state.save.starterId, state.save.level).name;
       const evoBanner = document.getElementById("evo-banner");
       const evoCompare = document.getElementById("evo-compare");
-      const coinText = coinGain > 0 ? `，獲得 ${coinGain} 金幣` : "";
+      const coinText = coinGain > 0
+        ? (isJackpot ? `，幸運大獎！獲得 ${coinGain} 金幣` : `，獲得 ${coinGain} 金幣`)
+        : "";
       if (newStage !== oldStage) {
         evoBanner.style.display = "block";
         evoBanner.textContent = `恭喜！${oldStage} 進化成為 ${newStage} 了（獲得 ${expGain} 經驗${coinText}）`;
@@ -2419,14 +2438,22 @@
         if (bossDead && !playerDead) {
           state.save.currentHp = Math.max(0, pHp);
           state.save.coins = (state.save.coins || 0) + boss.rewardCoins;
+          const oldLv = state.save.level;
+          const bossExpGain = boss.rewardCoins;
+          state.save.exp = (state.save.exp || 0) + bossExpGain;
+          while (state.save.exp >= getExpNeeded(state.save.level)) {
+            state.save.exp -= getExpNeeded(state.save.level);
+            state.save.level += 1;
+          }
           if (!state.save.defeatedBosses.includes(boss.id)) {
             state.save.defeatedBosses.push(boss.id);
           }
           writeSave();
+          const lvUpText = state.save.level > oldLv ? `，等級提升至 LV.${state.save.level}！` : "";
           bannerEl.style.display = "block";
           bannerEl.style.borderColor = "var(--accent)";
           bannerEl.style.color = "var(--accent)";
-          bannerEl.textContent = `挑戰成功！擊敗 ${boss.name}，獲得 ${boss.rewardCoins} 金幣並取得徽章。剩餘生命 ${state.save.currentHp} 已存檔。`;
+          bannerEl.textContent = `挑戰成功！擊敗 ${boss.name}，獲得 ${boss.rewardCoins} 金幣與 ${bossExpGain} 經驗值並取得徽章${lvUpText}剩餘生命 ${state.save.currentHp} 已存檔。`;
           backBtn.style.display = "inline-block";
           return;
         }
