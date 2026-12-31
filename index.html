@@ -1027,6 +1027,7 @@
         <button id="btn-practice-weak" class="btn-primary" style="display:none;">只練這些字</button>
         <button id="btn-retry" class="btn-secondary">再玩一次</button>
         <button id="btn-open-boss" class="btn-secondary">魔王關卡</button>
+        <button id="btn-open-raid" class="btn-secondary">終極魔王關卡(團體)</button>
         <button id="btn-open-shop" class="btn-secondary">商店</button>
         <button id="btn-back-menu" class="btn-secondary">回選單</button>
       </div>
@@ -1120,7 +1121,11 @@
       { id: "clefairy", name: "皮皮", atk: 25, hp: 200, rewardCoins: 250, color: "#F9A8D4" },
       { id: "gloom", name: "臭臭花", atk: 30, hp: 400, rewardCoins: 300, color: "#6366F1" },
       { id: "graveler", name: "隆隆石", atk: 40, hp: 600, rewardCoins: 500, color: "#78716C" },
-      { id: "slowking", name: "呆呆王", atk: 100, hp: 800, rewardCoins: 1000, color: "#F472B6" },
+      { id: "slowking", name: "呆呆王", atk: 100, hp: 800, rewardCoins: 1000, color: "#F472B6" }
+    ];
+
+    // 終極魔王清單（團體戰：四位主角同時出戰）
+    const RAID_BOSS_LIST = [
       { id: "mewtwo", name: "超夢", atk: 500, hp: 2000, rewardCoins: 10000, color: "#C084FC", skill: { name: "精神擊破", chance: 0.10, type: "bonusDmg", value: 200, desc: "10% 機率額外扣除角色 200 點生命" } },
       { id: "rayquaza", name: "烈空坐", atk: 400, hp: 1500, rewardCoins: 8000, color: "#10B981", skill: { name: "撕裂空氣", chance: 0.20, type: "nullifyPlayerAtk", desc: "20% 機率讓角色本回合攻擊無效" } },
       { id: "gigagengar", name: "巨大化耿鬼", atk: 100, hp: 1000, rewardCoins: 2000, color: "#7E22CE", skill: { name: "暗影球", chance: 0.05, type: "bonusDmg", value: 100, desc: "5% 機率額外扣除角色 100 點生命" } },
@@ -1421,7 +1426,7 @@
     }
 
     function getBossSvg(id) {
-      const boss = BOSS_LIST.find(b => b.id === id);
+      const boss = BOSS_LIST.find(b => b.id === id) || RAID_BOSS_LIST.find(b => b.id === id);
       const color = boss ? boss.color : "#8B949E";
       if (id === "butterfree") {
         return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="22" cy="36" rx="16" ry="18" fill="#E2E8F0" opacity="0.9" /><ellipse cx="58" cy="36" rx="16" ry="18" fill="#E2E8F0" opacity="0.9" /><ellipse cx="22" cy="54" rx="11" ry="12" fill="#CBD5E1" opacity="0.9" /><ellipse cx="58" cy="54" rx="11" ry="12" fill="#CBD5E1" opacity="0.9" /><circle cx="40" cy="40" r="16" fill="${color}" /><circle cx="34" cy="38" r="4" fill="#EF4444" /><circle cx="46" cy="38" r="4" fill="#EF4444" /><path d="M35,25 Q30,12 24,10" fill="none" stroke="${color}" stroke-width="2.5" /><path d="M45,25 Q50,12 56,10" fill="none" stroke="${color}" stroke-width="2.5" /></svg>`;
@@ -1796,13 +1801,21 @@
       });
 
       const btnCont = document.getElementById("btn-continue");
+      const btnStart = document.getElementById("btn-start");
+      const actionRow = btnStart.parentElement;
       const contSave = state.savesByStarter[state.selectedStarter] || state.save;
       if (contSave) {
         const { name } = getPokemonStage(contSave.starterId, contSave.level);
         btnCont.style.display = "inline-block";
         btnCont.textContent = `繼續（${name} LV.${contSave.level}）`;
+        // 有存檔時：繼續放左邊（黃底黑字），開始新關卡放右邊（黑底白字）
+        btnCont.className = "btn-primary";
+        btnStart.className = "btn-secondary";
+        actionRow.insertBefore(btnCont, btnStart);
       } else {
         btnCont.style.display = "none";
+        btnStart.className = "btn-primary";
+        btnCont.className = "btn-secondary";
       }
     }
 
@@ -2269,7 +2282,7 @@
         ? `<div class="badge-row">
             <span style="font-size:0.75rem; color:var(--text-muted);">已擊敗魔王：</span>
             ${defeated.map(bid => {
-              const b = BOSS_LIST.find(x => x.id === bid);
+              const b = BOSS_LIST.find(x => x.id === bid) || RAID_BOSS_LIST.find(x => x.id === bid);
               return b ? `<span class="boss-badge-icon">${getBossSvg(bid)}${b.name}</span>` : "";
             }).join("")}
           </div>`
@@ -2303,13 +2316,30 @@
     /* =====================================================================
        七之二、魔王關卡與商店邏輯
        ===================================================================== */
-    function renderBossScreen() {
+    let currentBossMode = "normal"; // normal | raid
+
+    function renderBossScreen(mode = "normal") {
+      currentBossMode = mode;
+      const isRaid = mode === "raid";
+      const list = isRaid ? RAID_BOSS_LIST : BOSS_LIST;
       const defeated = state.save.defeatedBosses || [];
-      document.getElementById("boss-coin-bar").textContent = `目前持有金幣：${state.save.coins || 0}`;
+
+      const bossScreenTitle = screens.boss.querySelector(".title-main");
+      const bossScreenSub = screens.boss.querySelector(".subtitle");
+      if (isRaid) {
+        bossScreenTitle.textContent = "終極魔王關卡(團體)";
+        bossScreenSub.textContent = "四位主角將同時出戰攻擊終極魔王！擊敗後四位角色會同時獲得金幣、等量經驗值與徽章並存檔。";
+        document.getElementById("boss-coin-bar").textContent = `目前操作角色（${getPokemonStage(state.save.starterId, state.save.level).name}）持有金幣：${state.save.coins || 0}`;
+      } else {
+        bossScreenTitle.textContent = "魔王關卡";
+        bossScreenSub.textContent = "選擇要挑戰的魔王。擊敗後可獲得大量金幣與徽章；失敗會扣除 20 金幣。";
+        document.getElementById("boss-coin-bar").textContent = `目前持有金幣：${state.save.coins || 0}`;
+      }
+
       const grid = document.getElementById("boss-grid");
       grid.innerHTML = "";
 
-      BOSS_LIST.forEach(boss => {
+      list.forEach(boss => {
         const isDefeated = defeated.includes(boss.id);
         const card = document.createElement("div");
         card.className = "boss-card" + (isDefeated ? " defeated" : "");
@@ -2326,12 +2356,215 @@
           </button>
         `;
         if (!isDefeated) {
-          card.querySelector("button").onclick = () => startBossBattle(boss);
+          card.querySelector("button").onclick = () => isRaid ? startRaidBattle(boss) : startBossBattle(boss);
         }
         grid.appendChild(card);
       });
 
       showScreen("boss");
+    }
+
+    function startRaidBattle(boss) {
+      const starterIds = Object.keys(POKEMON_DATA);
+      // 確保四位角色都有獨立存檔紀錄
+      const party = starterIds.map(id => {
+        if (!state.savesByStarter[id]) {
+          const initHp = getPokemonStats(CONFIG.START_LV, 0, { atkMultiplier: 1, hpMultiplier: 1 }).hp;
+          state.savesByStarter[id] = {
+            starterId: id,
+            deviceMode: state.selectedDevice,
+            level: CONFIG.START_LV,
+            exp: 0,
+            coins: 0,
+            bonusHp: 0,
+            atkMultiplier: 1,
+            hpMultiplier: 1,
+            currentHp: initHp,
+            defeatedBosses: [],
+            skills: []
+          };
+        }
+        const s = state.savesByStarter[id];
+        const stats = getPokemonStats(s.level, s.bonusHp || 0, s);
+        return {
+          id,
+          save: s,
+          name: getPokemonStage(id, s.level).name,
+          atk: stats.atk,
+          maxHp: stats.hp,
+          hp: typeof s.currentHp === "number" ? s.currentHp : stats.hp
+        };
+      });
+
+      let bHp = boss.hp;
+      let currentBossAtk = boss.atk;
+
+      const logEl = document.getElementById("battle-log");
+      const bannerEl = document.getElementById("battle-result-banner");
+      const backBtn = document.getElementById("btn-battle-back");
+      logEl.innerHTML = "";
+      bannerEl.style.display = "none";
+      backBtn.style.display = "none";
+      document.getElementById("battle-title").textContent = `團體戰 VS ${boss.name}`;
+
+      function updateArena() {
+        const bDead = bHp <= 0;
+        const partyHtml = party.map(m => `
+          <div style="display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px; border:1px solid var(--border-color); border-radius:8px; background:var(--bg-panel); opacity:${m.hp <= 0 ? 0.45 : 1}; filter:${m.hp <= 0 ? "grayscale(1)" : "none"};">
+            <div style="width:48px; height:48px;">${getPokemonSvg(m.id, m.save.level)}</div>
+            <div style="font-size:0.78rem; font-weight:800;">${m.name}</div>
+            <div style="font-size:0.68rem; color:var(--text-muted);" class="mono">LV.${m.save.level}</div>
+            <div style="font-size:0.68rem; color:var(--accent);" class="mono">攻 ${m.atk}</div>
+            <div style="font-size:0.68rem; color:var(--danger);" class="mono">命 ${Math.max(0, m.hp)}</div>
+          </div>
+        `).join("");
+
+        document.getElementById("battle-arena").innerHTML = `
+          <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;">
+            ${partyHtml}
+          </div>
+          <div style="font-family:var(--font-mono); font-size:1.4rem; font-weight:800; color:var(--text-muted); text-align:center;">VS</div>
+          <div class="battle-unit ${bDead ? "dead" : ""}">
+            ${getBossSvg(boss.id)}
+            <div style="font-weight:800;">${boss.name}</div>
+            <div class="stat-chips">
+              <span class="stat-chip">攻擊 ${currentBossAtk}</span>
+              <span class="stat-chip">生命 ${Math.max(0, bHp)}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      function appendLog(text, cls = "") {
+        const line = document.createElement("div");
+        line.className = "battle-log-line" + (cls ? ` ${cls}` : "");
+        line.textContent = text;
+        logEl.appendChild(line);
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      updateArena();
+      showScreen("battle");
+
+      let round = 1;
+      function runRound() {
+        appendLog(`--- 第 ${round} 回合 ---`, "round");
+
+        // 判定終極魔王專屬技能
+        let nullifyPlayerAtk = false;
+        let bossBonusDmg = 0;
+        if (boss.skill && Math.random() < boss.skill.chance) {
+          const sk = boss.skill;
+          if (sk.type === "nullifyPlayerAtk") {
+            nullifyPlayerAtk = true;
+            appendLog(`${boss.name} 使出【${sk.name}】！本回合所有主角的攻擊無效！`, "skill-hit");
+          } else if (sk.type === "bonusDmg") {
+            bossBonusDmg = sk.value;
+            appendLog(`${boss.name} 使出【${sk.name}】！全體存活角色將額外扣除 ${sk.value} 生命！`, "skill-hit");
+          } else if (sk.type === "doubleAtk") {
+            currentBossAtk *= 2;
+            appendLog(`${boss.name} 使出【${sk.name}】！攻擊力變成兩倍（${currentBossAtk}）直到戰鬥結束！`, "skill-hit");
+          } else if (sk.type === "heal") {
+            bHp += sk.value;
+            appendLog(`${boss.name} 使出【${sk.name}】！恢復 ${sk.value} 點生命（目前 ${bHp}）！`, "skill-hit");
+          }
+        }
+
+        // 四位主角同時對魔王進行攻擊（僅限存活角色）
+        if (!nullifyPlayerAtk) {
+          party.forEach(m => {
+            if (m.hp <= 0) return;
+            bHp -= m.atk;
+            appendLog(`${m.name} 發動攻擊，造成 ${m.atk} 點傷害（${boss.name} 剩餘生命 ${Math.max(0, bHp)}）`);
+
+            const learnedSkills = (m.save.skills || [])
+              .map(sid => SHOP_ITEMS.find(x => x.id === sid && x.type === "skill"))
+              .filter(Boolean);
+            const triggeredSkills = learnedSkills.filter(skill => Math.random() < skill.chance);
+            if (triggeredSkills.length > 0) {
+              triggeredSkills.sort((a, b) => b.bonusDmg - a.bonusDmg);
+              const bestSkill = triggeredSkills[0];
+              bHp -= bestSkill.bonusDmg;
+              appendLog(`${m.name} 使出【${bestSkill.name}】！${boss.name} 額外扣除 ${bestSkill.bonusDmg} 生命（剩餘生命 ${Math.max(0, bHp)}）`, "skill-hit");
+            }
+          });
+        } else {
+          appendLog(`所有主角的攻擊被擋下了，沒有造成傷害。`);
+        }
+
+        // 魔王技能若為扣損生命類型，對所有存活的主角造成傷害
+        if (bossBonusDmg > 0) {
+          party.forEach(m => {
+            if (m.hp <= 0) return;
+            m.hp -= bossBonusDmg;
+            if (m.hp < 0) m.hp = 0;
+          });
+          appendLog(`${boss.name} 的技能對全體存活主角額外造成 ${bossBonusDmg} 點傷害！`, "dmg");
+        }
+
+        // 魔王一般攻擊只會選擇所有存活的主角其中之一進行攻擊
+        const aliveAfterSkill = party.filter(m => m.hp > 0);
+        if (aliveAfterSkill.length > 0) {
+          const target = aliveAfterSkill[Math.floor(Math.random() * aliveAfterSkill.length)];
+          target.hp -= currentBossAtk;
+          if (target.hp < 0) target.hp = 0;
+          appendLog(`${boss.name} 攻擊了 ${target.name}，造成 ${currentBossAtk} 點傷害（${target.name} 剩餘生命 ${Math.max(0, target.hp)}）！`, "dmg");
+        }
+
+        const allDead = party.every(m => m.hp <= 0);
+        const bossDead = bHp <= 0;
+        updateArena();
+
+        if (bossDead && !allDead) {
+          // 挑戰成功：獎勵同時發給四位角色並存檔
+          party.forEach(m => {
+            m.save.currentHp = Math.max(0, m.hp);
+            m.save.coins = (m.save.coins || 0) + boss.rewardCoins;
+            m.save.exp = (m.save.exp || 0) + boss.rewardCoins;
+            while (m.save.exp >= getExpNeeded(m.save.level)) {
+              m.save.exp -= getExpNeeded(m.save.level);
+              m.save.level += 1;
+            }
+            if (!Array.isArray(m.save.defeatedBosses)) m.save.defeatedBosses = [];
+            if (!m.save.defeatedBosses.includes(boss.id)) {
+              m.save.defeatedBosses.push(boss.id);
+            }
+            state.savesByStarter[m.id] = m.save;
+          });
+          state.save = state.savesByStarter[state.selectedStarter] || state.save;
+          writeSave();
+
+          bannerEl.style.display = "block";
+          bannerEl.style.borderColor = "var(--accent)";
+          bannerEl.style.color = "var(--accent)";
+          bannerEl.textContent = `團體挑戰成功！擊敗 ${boss.name}，四位角色同時獲得 ${boss.rewardCoins} 金幣、${boss.rewardCoins} 經驗值與徽章並已存檔！`;
+          backBtn.style.display = "inline-block";
+          return;
+        }
+
+        if (allDead) {
+          // 挑戰失敗：四位角色生命歸零並扣除金幣存檔
+          party.forEach(m => {
+            m.save.currentHp = 0;
+            m.save.coins = Math.max(0, (m.save.coins || 0) - CONFIG.BOSS_FAIL_COIN_PENALTY);
+            state.savesByStarter[m.id] = m.save;
+          });
+          state.save = state.savesByStarter[state.selectedStarter] || state.save;
+          writeSave();
+
+          bannerEl.style.display = "block";
+          bannerEl.style.borderColor = "var(--danger)";
+          bannerEl.style.color = "var(--danger)";
+          bannerEl.textContent = `團體挑戰失敗！四位主角全數倒下（生命歸零並各自扣除 ${CONFIG.BOSS_FAIL_COIN_PENALTY} 金幣已存檔）。`;
+          backBtn.style.display = "inline-block";
+          return;
+        }
+
+        round += 1;
+        setTimeout(runRound, 650);
+      }
+
+      setTimeout(runRound, 400);
     }
 
     function startBossBattle(boss) {
@@ -2499,12 +2732,16 @@
         const isOwned = isSkill && ownedSkills.includes(item.id);
         const isWrongStarter = isSkill && item.starterId !== state.save.starterId;
         const isLowLevel = isSkill && item.reqLv && state.save.level < item.reqLv;
-        const canBuy = !isOwned && !isWrongStarter && !isLowLevel && coins >= item.cost;
+        const pStats = getPokemonStats(state.save.level, state.save.bonusHp || 0, state.save);
+        const curHp = typeof state.save.currentHp === "number" ? state.save.currentHp : pStats.hp;
+        const isFullHpPotion = item.id === "potion" && curHp >= pStats.hp;
+        const canBuy = !isOwned && !isWrongStarter && !isLowLevel && !isFullHpPotion && coins >= item.cost;
 
         let btnText = "購買";
         if (isOwned) btnText = "已學會";
         else if (isWrongStarter) btnText = `限 ${item.reqStageName || POKEMON_DATA[item.starterId].stages[0].name} 購買`;
         else if (isLowLevel) btnText = `需進化為 ${item.reqStageName} (LV.${item.reqLv})`;
+        else if (isFullHpPotion) btnText = "生命已滿";
         else if (coins < item.cost) btnText = "金幣不足";
 
         const card = document.createElement("div");
@@ -2585,14 +2822,14 @@
       showScreen("menu");
     };
     document.getElementById("btn-retry").onclick = () => startGame(null);
-    document.getElementById("btn-practice-weak").onclick = () => startGame([...state.weakWords]);
-    document.getElementById("btn-open-boss").onclick = () => renderBossScreen();
+    document.getElementById("btn-open-boss").onclick = () => renderBossScreen("normal");
+    document.getElementById("btn-open-raid").onclick = () => renderBossScreen("raid");
     document.getElementById("btn-open-shop").onclick = () => renderShopScreen();
     document.getElementById("btn-boss-back").onclick = () => {
       renderResultPokemonBox();
       showScreen("result");
     };
-    document.getElementById("btn-battle-back").onclick = () => renderBossScreen();
+    document.getElementById("btn-battle-back").onclick = () => renderBossScreen(currentBossMode);
     document.getElementById("btn-shop-back").onclick = () => {
       renderResultPokemonBox();
       showScreen("result");
